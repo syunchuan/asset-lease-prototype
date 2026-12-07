@@ -2220,7 +2220,7 @@ export const rules = {
               kv('资格预审时长', v0.auditDuration + ' 小时') +
               kv('竞价时长', v0.quoteHours + ' 小时 ' + v0.quoteMinutes + ' 分钟') +
               kv('延时周期', v0.delayCycle + ' 分钟') +
-              '<div style="margin-top:8px">' + em('时间节点计算方式：') + '</div>' +
+              '<div style="margin-top:8px">' + em('时间节点计算说明：') + '</div>' +
               rules.longTermNoticeLines(v0).map((l) => '<div style="color:#3f3d3d">' + l + '</div>').join('')
           : kv('竞价开始时间', v0.start || '--') +
               kv('竞价截止时间', v0.end || '--') +
