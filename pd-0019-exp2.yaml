@@ -1,0 +1,241 @@
+- generic [ref=e3]:
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]: 租
+      - text: 资产租售管理端
+    - generic [ref=e7]: 我的工作台 / 项目详情
+    - generic [ref=e8]:
+      - generic [ref=e9]: 门户首页
+      - generic [ref=e11] [cursor=pointer]:
+        - generic [ref=e12]: 张
+        - generic [ref=e15]: 张*敏（执行方（采购人））
+  - generic [ref=e17]:
+    - complementary [ref=e18]:
+      - navigation [ref=e20]:
+        - generic [ref=e21]:
+          - generic [ref=e22]: 发起
+          - generic [ref=e23] [cursor=pointer]: 发起资产租售
+        - generic [ref=e24]:
+          - generic [ref=e25]: 项目
+          - generic [ref=e26] [cursor=pointer]: 我的租售项目
+          - generic [ref=e27] [cursor=pointer]: 中标通知书管理
+    - main [ref=e28]:
+      - generic [ref=e29]:
+        - heading "沙坪坝区临街商铺 5 年租赁权" [level=4] [ref=e31]
+        - generic [ref=e32]:
+          - generic [ref=e33]:
+            - generic [ref=e34]:
+              - generic [ref=e35]: 沙坪坝区临街商铺 5 年租赁权
+              - generic [ref=e36]:
+                - generic [ref=e37]: 租售编号 XJZC-2026-0019
+                - generic [ref=e38]: 资产租赁
+                - generic [ref=e39]: 在线公开竞价
+                - generic [ref=e40]: 沙坪坝区
+                - generic [ref=e41]: 已发布结果公告
+            - generic [ref=e42]:
+              - button "流转记录" [ref=e43] [cursor=pointer]
+              - button "打印执行证明报告" [ref=e45] [cursor=pointer]
+          - generic [ref=e47]:
+            - generic [ref=e48]:
+              - generic [ref=e49]: ✓
+              - text: 填写项目信息
+            - generic [ref=e50]:
+              - generic [ref=e51]: ✓
+              - text: 发布项目公告
+            - generic [ref=e52]:
+              - generic [ref=e53]: ✓
+              - text: 竞买方报名
+            - generic [ref=e54]:
+              - generic [ref=e55]: ✓
+              - text: 资格预审
+            - generic [ref=e56]:
+              - generic [ref=e57]: ✓
+              - text: 在线竞价
+            - generic [ref=e58]:
+              - generic [ref=e59]: ✓
+              - text: 确认竞价结果
+            - generic [ref=e60]:
+              - generic [ref=e61]: ✓
+              - text: 发布结果公告
+        - generic [ref=e62]:
+          - generic [ref=e63]: 项目信息
+          - generic [ref=e66]:
+            - generic [ref=e67]:
+              - generic [ref=e68]: 项目名称
+              - generic [ref=e69]: 沙坪坝区临街商铺 5 年租赁权
+            - generic [ref=e70]:
+              - generic [ref=e71]: 租售编号
+              - generic [ref=e72]: XJZC-2026-0019
+            - generic [ref=e73]:
+              - generic [ref=e74]: 流转方式
+              - generic [ref=e75]: 资产租赁
+            - generic [ref=e76]:
+              - generic [ref=e77]: 竞价模式
+              - generic [ref=e78]: 在线公开竞价
+            - generic [ref=e79]:
+              - generic [ref=e80]: 项目区域
+              - generic [ref=e81]: 沙坪坝区
+            - generic [ref=e82]:
+              - generic [ref=e83]: 标的数量
+              - generic [ref=e84]: 1 个
+            - generic [ref=e85]:
+              - generic [ref=e86]: 租售方
+              - generic [ref=e87]: 重庆市渝中区机关事务管理局
+            - generic [ref=e88]:
+              - generic [ref=e89]: 租售执行方
+              - generic [ref=e90]: 重庆市渝中区公共资源交易中心
+            - generic [ref=e91]:
+              - generic [ref=e92]: 联系人
+              - generic [ref=e93]: 王老师 023-6388 1234
+            - generic [ref=e94]:
+              - generic [ref=e95]: 公告名称
+              - generic [ref=e96]: 沙坪坝区临街商铺租赁结果公告
+            - generic [ref=e97]:
+              - generic [ref=e98]: 报名时间
+              - generic [ref=e99]: 10-03 00:09 ~ 10-13 08:09
+            - generic [ref=e100]:
+              - generic [ref=e101]: 竞价时间
+              - generic [ref=e102]: 10-15 00:09 ~ 10-15 01:09
+            - generic [ref=e103]:
+              - generic [ref=e104]: 结果发布时间
+              - generic [ref=e105]: 10-18 06:29
+        - generic [ref=e106]:
+          - generic [ref=e107]:
+            - generic [ref=e108]: 标的信息
+            - generic [ref=e109]: 点击左侧箭头在行下方内联展开详情（手风琴，一次一个）
+          - table [ref=e117]:
+            - rowgroup [ref=e127]:
+              - row [ref=e128]:
+                - columnheader [ref=e129]
+                - columnheader "标的编号" [ref=e130]
+                - columnheader "标的名称" [ref=e131]
+                - columnheader "起拍价" [ref=e132]
+                - columnheader "面积" [ref=e133]
+                - columnheader "所在地" [ref=e134]
+                - columnheader "竞价方式" [ref=e135]
+                - columnheader "状态" [ref=e136]
+            - rowgroup [ref=e137]:
+              - row [ref=e138]:
+                - cell [ref=e139]:
+                  - button "展开行" [ref=e140] [cursor=pointer]
+                - cell "XJZC-2026-0019" [ref=e141]
+                - cell "沙坪坝区沙正街临街商铺 5 年租赁权" [ref=e142]
+                - cell "¥ 88 元/平方米/月" [ref=e143]
+                - cell "180 ㎡" [ref=e144]
+                - cell "沙坪坝区" [ref=e145]
+                - cell "在线公开竞价" [ref=e146]
+                - cell "已结束" [ref=e147]
+        - generic [ref=e149]:
+          - generic [ref=e150]:
+            - generic [ref=e151]: 报名情况
+            - button "进入资格预审" [ref=e153] [cursor=pointer]
+          - generic [ref=e155]:
+            - generic [ref=e156]:
+              - generic [ref=e157]: 报名家数 6
+              - generic [ref=e158]: 已通过 2
+              - generic [ref=e159]: 已退回 1
+              - generic [ref=e160]: 待审核 3
+              - generic [ref=e161]: 报名截止 2026-10-13 08:09
+              - generic [ref=e162]: 审核截止 2026-10-14 08:09
+            - table [ref=e169]:
+              - rowgroup [ref=e177]:
+                - row [ref=e178]:
+                  - columnheader [ref=e179]
+                  - columnheader "标的" [ref=e180]
+                  - columnheader "报名家数" [ref=e181]
+                  - columnheader "已通过" [ref=e182]
+                  - columnheader "已退回" [ref=e183]
+                  - columnheader "待审核" [ref=e184]
+              - rowgroup [ref=e185]:
+                - row [ref=e186]:
+                  - cell [ref=e187]:
+                    - button "展开行" [ref=e188] [cursor=pointer]
+                  - cell "XJZC-2026-0019 沙正街临街商铺" [ref=e189]
+                  - cell "6" [ref=e190]
+                  - cell "2" [ref=e191]
+                  - cell "1" [ref=e192]
+                  - cell "3" [ref=e193]
+            - generic [ref=e194]: 点击行首箭头展开该标的的报名明细；名单仅含竞买方报名信息与审核状态，未授权角色将隐藏报名家数明细（REQ-128）。
+        - generic [ref=e195]:
+          - generic [ref=e196]: 报价 / 竞价记录
+          - table [ref=e205]:
+            - rowgroup [ref=e211]:
+              - row [ref=e212]:
+                - columnheader [ref=e213]
+                - columnheader "标的" [ref=e214]
+                - columnheader "出价次数" [ref=e215]
+                - columnheader "最高报价（月租金）" [ref=e216]
+            - rowgroup [ref=e217]:
+              - row [ref=e297]:
+                - cell [ref=e298]:
+                  - button "关闭行" [expanded] [active] [ref=e299] [cursor=pointer]
+                - cell "XJZC-2026-0019 沙正街临街商铺" [ref=e221]
+                - cell "3 次" [ref=e222]
+                - cell "¥ 18,400.00 / 月" [ref=e223]
+              - row [ref=e300]:
+                - cell [ref=e301]:
+                  - table [ref=e308]:
+                    - rowgroup [ref=e313]:
+                      - row [ref=e314]:
+                        - columnheader "竞买号" [ref=e315]
+                        - columnheader "报价金额（月租金）" [ref=e316]
+                        - columnheader "出价时间" [ref=e317]
+                    - rowgroup [ref=e318]:
+                      - row [ref=e319]:
+                        - cell "JM2026103010" [ref=e320]
+                        - cell "¥ 16,400.00" [ref=e321]
+                        - cell "2026-10-30 01:14:00" [ref=e322]
+                      - row [ref=e323]:
+                        - cell "JM2026103111" [ref=e324]
+                        - cell "¥ 17,400.00" [ref=e325]
+                        - cell "2026-10-31 01:49:00" [ref=e326]
+                      - row [ref=e327]:
+                        - cell "JM2026103112" [ref=e328]
+                        - cell "¥ 18,400.00" [ref=e329]
+                        - cell "2026-10-31 02:07:00" [ref=e330]
+        - generic [ref=e224]:
+          - generic [ref=e225]: 开标与结果
+          - table [ref=e234]:
+            - rowgroup [ref=e240]:
+              - row [ref=e241]:
+                - columnheader "标的" [ref=e242]
+                - columnheader "结果" [ref=e243]
+                - columnheader "最高报价（月租金）" [ref=e244]
+                - columnheader "出价次数" [ref=e245]
+            - rowgroup [ref=e246]:
+              - row [ref=e247]:
+                - cell "XJZC-2026-0019 沙坪坝区沙正街临街商铺 5 年租赁权" [ref=e248]
+                - cell "已结束" [ref=e249]
+                - cell "¥ 18,400.00 / 月" [ref=e251]
+                - cell "3 次" [ref=e252]
+        - generic [ref=e253]:
+          - generic [ref=e254]: 公告列表
+          - generic [ref=e256]:
+            - generic [ref=e257]:
+              - generic [ref=e258]: 结果公告
+              - generic [ref=e259] [cursor=pointer]: 沙坪坝区临街商铺租赁结果公告
+              - generic [ref=e260]: 标的 1 个
+            - generic [ref=e261]:
+              - text: 公告链接在新窗口打开门户端公告详情；延期复用变更类型 +
+              - code [ref=e262]: "[延期]"
+              - text: 标题前缀，系统不提供自动延期。
+        - generic [ref=e264]:
+          - generic [ref=e265]:
+            - generic [ref=e266]: 流转记录
+            - generic [ref=e267]: 项目状态变更时间线（REQ-132）
+          - list [ref=e269]:
+            - listitem [ref=e270]:
+              - generic [ref=e274]:
+                - text: 已发布结果公告 10-03 00:09 ~ 10-13 08:09
+                - generic [ref=e275]: 操作人：王老师 023-6388 1234 | 租售编号 XJZC-2026-0019 | 沙坪坝区临街商铺租赁结果公告
+            - listitem [ref=e276]:
+              - generic [ref=e279]: 报名 10-03 00:09 ~ 10-13 08:09
+            - listitem [ref=e281]:
+              - generic [ref=e284]: 竞价 10-15 00:09 ~ 10-15 01:09
+            - listitem [ref=e286]:
+              - generic [ref=e289]: 结果发布 10-18 06:29
+            - listitem [ref=e291]:
+              - generic [ref=e294]:
+                - generic [ref=e295]: XJZC-2026-0019 沙正街临街商铺
+                - text: 在线公开竞价
+                - generic [ref=e296]: 报名 2026-10-22 00:09 ～ 2026-10-29 08:09；竞价区间 2026-10-30 00:09 ～ 2026-10-31 08:09 | 当前状态：已结束

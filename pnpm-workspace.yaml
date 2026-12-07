@@ -1,0 +1,14 @@
+packages:
+  - "packages/*"
+
+injectWorkspacePackages: true
+
+# @rsbuild/plugin-styled-components 1.7.0 声明 ^13.0.0，但其解析结果与 rsbuild 2.3.1 的
+# swc_plugin_runner 34.0.0 不兼容，实测锁定到最新构建的 18.0.3。
+overrides:
+  '@swc/plugin-styled-components': 18.0.3
+
+allowBuilds:
+  core-js: true
+  core-js-pure: true
+  esbuild: true

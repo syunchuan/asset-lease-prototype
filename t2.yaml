@@ -1,0 +1,156 @@
+- generic [ref=e96]:
+  - generic [ref=e98]:
+    - generic [ref=e99] [cursor=pointer]: ← 返回行采家首页
+    - generic [ref=e100]:
+      - generic [ref=e101]: 登录 / 注册
+      - generic [ref=e102]: "|"
+      - generic [ref=e103]: 我的中心
+      - generic [ref=e104]: "|"
+      - generic [ref=e105]: 帮助中心
+  - generic [ref=e106]:
+    - generic [ref=e107]:
+      - generic [ref=e108]: 租
+      - generic [ref=e109]:
+        - generic [ref=e110]: 资产租售
+        - generic [ref=e111]: 行采家 · gec123.com
+    - generic [ref=e114]:
+      - textbox "搜索标的名称 / 标的编号" [ref=e115]
+      - button "搜 索" [ref=e117] [cursor=pointer]
+    - button "发布公告" [ref=e119] [cursor=pointer]
+  - generic [ref=e122]:
+    - generic [ref=e123] [cursor=pointer]: 首页
+    - generic [ref=e124] [cursor=pointer]: 全部标的
+    - generic [ref=e125] [cursor=pointer]: 操作手册
+    - generic [ref=e126] [cursor=pointer]: 平台动态
+    - generic [ref=e127] [cursor=pointer]: 平台介绍
+    - generic [ref=e128] [cursor=pointer]: 平台规则
+  - generic [ref=e130]:
+    - generic [ref=e131]:
+      - generic [ref=e132]: 首页
+      - generic [ref=e133]: /全部标的
+      - generic [ref=e134]: /渝中区解放碑临街门面 3 年租赁权
+    - generic [ref=e135]:
+      - generic [ref=e136]:
+        - heading "渝中区解放碑临街门面 3 年租赁权" [level=1] [ref=e137]
+        - generic [ref=e138]:
+          - generic [ref=e139]: 发布单位：重庆市渝中区机关事务管理局
+          - generic [ref=e140]: 分组编号：FZ-2026-001
+          - generic [ref=e141]: 联系方式：王老师 023-6388 1234
+      - generic [ref=e142]:
+        - generic "上一个标的" [ref=e143] [cursor=pointer]: ‹
+        - generic [ref=e144]:
+          - generic "切换到：渝中区解放碑临街门面 3 年租赁权" [ref=e145] [cursor=pointer]: 解放碑临街门面
+          - generic "切换到：渝中区民生路临街商铺 2 年租赁权" [ref=e146] [cursor=pointer]: 民生路商铺
+          - generic "切换到：渝中区中山一路地下车库租赁权" [ref=e147] [cursor=pointer]: 中山一路车库
+          - generic "切换到：渝中区较场口地下通道商铺 2 年租赁权" [ref=e148] [cursor=pointer]: 较场口通道商铺
+          - generic "切换到：渝中区五四路仓储用房 5 年租赁权" [ref=e149] [cursor=pointer]: 五四路仓库
+          - generic "切换到：渝中区上清寺办公用房 3 年租赁权" [ref=e150] [cursor=pointer]: 上清寺办公用房
+          - generic "切换到：渝中区两路口临街商铺 2 年租赁权" [ref=e151] [cursor=pointer]: 两路口临街商铺
+          - generic "切换到：渝中区解放碑背街铺面 2 年租赁权" [ref=e152] [cursor=pointer]: 解放碑背街铺面
+          - generic "切换到：渝中区长江一路办公楼 3 年租赁权" [ref=e153] [cursor=pointer]: 长江一路办公楼
+          - generic "切换到：渝中区大坪正街商铺 2 年租赁权" [ref=e154] [cursor=pointer]: 大坪正街商铺
+        - generic "下一个标的" [ref=e155] [cursor=pointer]: ›
+    - generic [ref=e156]:
+      - generic [ref=e157]:
+        - heading "渝中区解放碑临街门面 3 年租赁权" [level=2] [ref=e158]
+        - generic [ref=e159]:
+          - generic [ref=e160]: 标的图片占位
+          - generic [ref=e161]: 多图 · 点击放大预览
+        - generic [ref=e162]:
+          - generic [ref=e163] [cursor=pointer]
+          - generic [ref=e164] [cursor=pointer]
+          - generic [ref=e165] [cursor=pointer]
+          - generic [ref=e166] [cursor=pointer]
+          - generic [ref=e167] [cursor=pointer]
+      - generic [ref=e168]:
+        - generic [ref=e169]:
+          - generic [ref=e170]: 报名截止
+          - generic [ref=e171]: 在线公开竞价
+          - generic [ref=e172]: 资产租赁
+        - generic [ref=e173]: 已于 2026-11-01 12:34 结束竞拍
+        - generic [ref=e176]:
+          - generic [ref=e177]:
+            - generic [ref=e178]: 起拍价
+            - generic [ref=e179]:
+              - text: ¥ 60
+              - generic [ref=e180]: 元/平方米/月
+            - generic [ref=e181]: 月租金起始 ¥ 7,230 元/月 · 年租金起始 ¥ 86,760 元/年
+          - generic [ref=e182]:
+            - generic [ref=e183]: 保证金
+            - generic [ref=e184]: ¥ 20,000
+          - generic [ref=e185]:
+            - generic [ref=e186]: 加价幅度
+            - generic [ref=e187]:
+              - text: ¥ 500
+              - generic [ref=e188]: 元/月
+        - generic [ref=e189]:
+          - generic [ref=e190]:
+            - generic [ref=e191]: 标的编号
+            - text: XJZC-2026-0031
+          - generic [ref=e192]:
+            - generic [ref=e193]: 流转方式
+            - text: 资产租赁
+          - generic [ref=e194]:
+            - generic [ref=e195]: 竞价模式
+            - text: 在线公开竞价
+          - generic [ref=e196]:
+            - generic [ref=e197]: 报名时间
+            - text: 2026-10-23 04:34 ～ 2026-10-30 12:34
+          - generic [ref=e198]:
+            - generic [ref=e199]: 竞价时间
+            - text: 2026-10-31 04:34 ～ 2026-11-01 12:34
+          - generic [ref=e200]:
+            - generic [ref=e201]: 面积
+            - text: 120.50 ㎡
+          - generic [ref=e202]:
+            - generic [ref=e203]: 所在地
+            - text: 重庆市 渝中区 解放碑街道 民生路 28 号 1 层
+          - generic [ref=e204]:
+            - generic [ref=e205]: 免租期
+            - text: 2 个月
+          - generic [ref=e206]:
+            - generic [ref=e207]: 租赁计价方式
+            - text: 按每平米每月计费（租金单价 ¥ 60/㎡，月租金 ¥ 7,230）
+          - generic [ref=e208]:
+            - generic [ref=e209]: 原承租人优先权
+            - text: 已公示 · 同价优先成交（重庆某某商贸有限公司）
+        - generic [ref=e210]:
+          - button "报名已结束" [disabled] [ref=e211]
+          - button "进入竞拍大厅" [disabled] [ref=e212]
+    - generic [ref=e213]:
+      - generic [ref=e214]:
+        - generic [ref=e215] [cursor=pointer]: 公告信息
+        - generic [ref=e216] [cursor=pointer]: 竞买须知
+        - generic [ref=e217] [cursor=pointer]: 标的介绍
+        - generic [ref=e218] [cursor=pointer]: 竞价记录
+        - generic [ref=e219] [cursor=pointer]: 操作手册
+      - generic [ref=e306]:
+        - alert [ref=e307]:
+          - img "info-circle" [ref=e308]
+          - generic [ref=e311]: 本标的采用在线公开竞价：本次仅提交报名；报名审核通过后，请在竞价开始时间进入竞拍大厅参与公开竞价（实时公示当前最高价）。
+        - heading "一、报名条件" [level=3] [ref=e314]
+        - paragraph [ref=e315]: 1. 具有完全民事行为能力的法人、其他组织或自然人；法人须提供有效营业执照及法定代表人身份证明。
+        - paragraph [ref=e316]: 2. 报名主体应与后续竞价、成交签约主体一致；以个人名义报名的，成交后不得变更为企业主体。
+        - paragraph [ref=e317]: 3. 标的要求的资质附件为必传项，缺失或不符合要求的报名将被退回。
+        - heading "二、报名与竞价流程" [level=3] [ref=e318]
+        - paragraph [ref=e319]: 1. 阅读本须知并勾选同意 → 进入「网上报名」页填写联系信息、上传资质附件（可在线预览校验）。
+        - paragraph [ref=e320]: 2. 报名审核通过后，请在竞价开始时间进入竞拍大厅参与公开竞价（实时公示当前最高价），以最后提交的竞拍价为最终报价。
+        - paragraph [ref=e321]: 3. 报名信息重复提交时以最后一次为准，系统将更新既有记录。
+        - heading "三、保证金" [level=3] [ref=e322]
+        - paragraph [ref=e323]: 1. 保证金方式由标的设置决定（无保证金 / 转账 / 电子保函 / 保函或转账）。
+        - paragraph [ref=e324]: 2. 采用转账方式的，须在报名时上传转账凭证；采用电子保函的，保函开具中不允许提交报名，已开具成功后不支持切换为转账。
+        - heading "四、资格预审" [level=3] [ref=e325]
+        - paragraph [ref=e326]: 1. 报名截止后由租售执行方进行资格预审，审核结果以站内通知与短信告知。
+        - paragraph [ref=e327]: 2. 审核未通过的，可在报名截止前补充资料并重新报名；超期未审核的报名将置为「报名未被审核」。
+        - heading "五、其他" [level=3] [ref=e328]
+        - paragraph [ref=e329]: 1. 本标的成交与结算以结果公告及结算记录为准。
+        - paragraph [ref=e330]: 2. 竞买人应对所提交材料的真实性负责；弄虚作假的，取消其参与资格并按平台规则处理。
+    - generic [ref=e294] [cursor=pointer]: 客服
+  - generic [ref=e296]:
+    - generic [ref=e297]: 服务支持 电话：023-88918311（工作日） 023-88918312（节假日）
+    - generic [ref=e298]: 建设运营：重庆渝小蜂科技有限公司 | 运营服务：行采家科技（重庆）有限公司
+  - generic [ref=e301]:
+    - generic [ref=e302]: 渝公网安备 50010302000466号
+    - generic [ref=e303]: 备案号：渝ICP备2026003347号-2
+    - generic [ref=e304]: 增值电信业务经营许可证：渝B2-20160069
+    - generic [ref=e305]: copyright © 2018 - 2028 行采家 gec123.com 版权所有

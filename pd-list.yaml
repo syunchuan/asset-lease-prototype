@@ -1,0 +1,391 @@
+- generic [ref=e3]:
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]: 租
+      - text: 资产租售管理端
+    - generic [ref=e7]: 我的工作台 / 项目列表
+    - generic [ref=e8]:
+      - generic [ref=e9]: 门户首页
+      - generic [ref=e11] [cursor=pointer]:
+        - generic [ref=e12]: 张
+        - generic [ref=e15]: 张*敏（执行方（采购人））
+  - generic [ref=e17]:
+    - complementary [ref=e18]:
+      - navigation [ref=e20]:
+        - generic [ref=e21]:
+          - generic [ref=e22]: 发起
+          - generic [ref=e23] [cursor=pointer]: 发起资产租售
+        - generic [ref=e24]:
+          - generic [ref=e25]: 项目
+          - generic [ref=e26] [cursor=pointer]: 我的租售项目
+          - generic [ref=e27] [cursor=pointer]: 中标通知书管理
+    - main [ref=e28]:
+      - generic [ref=e29]:
+        - heading "项目管理" [level=4] [ref=e31]
+        - generic [ref=e32]:
+          - generic [ref=e33] [cursor=pointer]: 退回（0）
+          - generic [ref=e34] [cursor=pointer]: 暂存（1）
+          - generic [ref=e35] [cursor=pointer]: 待审核发布需求公告（1）
+          - generic [ref=e36] [cursor=pointer]: 报名待审核（1）
+          - generic [ref=e37] [cursor=pointer]: 待评审（1）
+          - generic [ref=e38] [cursor=pointer]: 待确认开标结果（1）
+          - generic [ref=e39] [cursor=pointer]: 待发布结果（1）
+        - generic [ref=e40]:
+          - generic [ref=e41]:
+            - generic [ref=e42]: 关键字
+            - textbox "租售编号 / 项目名称 / 公告名称" [ref=e44]
+          - generic [ref=e46]:
+            - generic [ref=e47]: 项目状态
+            - generic [ref=e49] [cursor=pointer]:
+              - combobox [ref=e51]
+              - generic "全部状态" [ref=e52]
+          - generic [ref=e53]:
+            - generic [ref=e54]: 流转方式
+            - generic [ref=e56] [cursor=pointer]:
+              - combobox [ref=e58]
+              - generic "全部" [ref=e59]
+          - generic [ref=e60]:
+            - generic [ref=e61]: 竞价模式
+            - generic [ref=e63] [cursor=pointer]:
+              - combobox [ref=e65]
+              - generic "全部" [ref=e66]
+          - generic [ref=e67]:
+            - generic [ref=e68]: 项目区域（选择末级区域）
+            - generic [ref=e70] [cursor=pointer]:
+              - combobox [ref=e72]
+              - generic "全部区域" [ref=e73]
+          - generic [ref=e74]:
+            - generic [ref=e75]: 项目执行方
+            - generic [ref=e77]:
+              - combobox [ref=e79]
+              - generic: 请输入或选择
+          - generic [ref=e80]:
+            - generic [ref=e81]: 租售方
+            - generic [ref=e83]:
+              - combobox [ref=e85]
+              - generic: 请输入或选择
+          - generic [ref=e86]:
+            - generic [ref=e87]: 发布时间范围
+            - generic [ref=e88]:
+              - textbox "开始日期" [ref=e90]
+              - generic "to" [ref=e92]:
+                - img "swap-right" [ref=e93]
+              - textbox "结束日期" [ref=e97]
+              - generic:
+                - img "calendar"
+          - generic [ref=e98]:
+            - generic [ref=e99]: 结束时间范围
+            - generic [ref=e100]:
+              - textbox "开始日期" [ref=e102]
+              - generic "to" [ref=e104]:
+                - img "swap-right" [ref=e105]
+              - textbox "结束日期" [ref=e109]
+              - generic:
+                - img "calendar"
+          - generic [ref=e110]:
+            - button "查 询" [ref=e111] [cursor=pointer]
+            - button "重 置" [ref=e113] [cursor=pointer]
+        - generic [ref=e115]:
+          - generic [ref=e116]: 共找到 42 个项目
+          - generic [ref=e117]:
+            - generic [ref=e118]: 排序依据
+            - generic [ref=e120] [cursor=pointer]:
+              - combobox [ref=e122]
+              - generic "发布时间" [ref=e123]
+            - generic [ref=e124]:
+              - generic [ref=e125] [cursor=pointer]:
+                - generic [ref=e126]:
+                  - radio "最新在前" [checked]
+                - text: 最新在前
+              - generic [ref=e127] [cursor=pointer]:
+                - generic [ref=e128]:
+                  - radio "最早在前"
+                - text: 最早在前
+        - generic [ref=e131]:
+          - table [ref=e135]:
+            - rowgroup [ref=e141]:
+              - row [ref=e142]:
+                - columnheader "项目信息" [ref=e143]
+                - columnheader "时间信息" [ref=e144]
+                - columnheader "状态" [ref=e145]
+                - columnheader "操作" [ref=e146]
+            - rowgroup [ref=e147]:
+              - row [ref=e148]:
+                - cell "渝中区国有闲置资产专场（第一批） 租售编号 XJZC-2026-0031 | 资产租赁 | 在线公开竞价 | 渝中区 询价公告：渝中区解放碑临街门面 3 年租赁权询价公告 | 标的 2 个" [ref=e149]:
+                  - generic [ref=e150]:
+                    - generic [ref=e151]: 渝中区国有闲置资产专场（第一批）
+                    - generic [ref=e152]: 租售编号 XJZC-2026-0031 | 资产租赁 | 在线公开竞价 | 渝中区
+                    - generic [ref=e153]: 询价公告：渝中区解放碑临街门面 3 年租赁权询价公告 | 标的 2 个
+                - cell "发布 11-06 23:59 报名 11-09 23:59 ~ 11-19 07:59 竞价 11-21 23:59 ~ 11-22 00:59 结果发布 —" [ref=e154]:
+                  - generic [ref=e155]:
+                    - generic [ref=e156]:
+                      - generic [ref=e157]: 发布
+                      - text: 11-06 23:59
+                    - generic [ref=e158]:
+                      - generic [ref=e159]: 报名
+                      - text: 11-09 23:59 ~ 11-19 07:59
+                    - generic [ref=e160]:
+                      - generic [ref=e161]: 竞价
+                      - text: 11-21 23:59 ~ 11-22 00:59
+                    - generic [ref=e162]:
+                      - generic [ref=e163]: 结果发布
+                      - text: —
+                - cell "已发布需求公告" [ref=e164]
+                - cell "补遗（更正、取消） 查看" [ref=e166]:
+                  - generic [ref=e167]:
+                    - generic [ref=e168] [cursor=pointer]: 补遗（更正、取消）
+                    - generic [ref=e169] [cursor=pointer]: 查看
+              - row [ref=e170]:
+                - cell "南岸区社区配套用房租赁专场 租售编号 XJZC-2026-0060 | 资产租赁 | 一次性报价 | 南岸区 询价公告：南岸区社区配套用房租赁询价公告 | 标的 2 个 | 报价 12 家" [ref=e171]:
+                  - generic [ref=e172]:
+                    - generic [ref=e173]: 南岸区社区配套用房租赁专场
+                    - generic [ref=e174]: 租售编号 XJZC-2026-0060 | 资产租赁 | 一次性报价 | 南岸区
+                    - generic [ref=e175]: 询价公告：南岸区社区配套用房租赁询价公告 | 标的 2 个 | 报价 12 家
+                - cell "发布 11-05 23:59 报价 11-07 23:59 ~ 11-21 07:59 结果发布 —" [ref=e176]:
+                  - generic [ref=e177]:
+                    - generic [ref=e178]:
+                      - generic [ref=e179]: 发布
+                      - text: 11-05 23:59
+                    - generic [ref=e180]:
+                      - generic [ref=e181]: 报价
+                      - text: 11-07 23:59 ~ 11-21 07:59
+                    - generic [ref=e182]:
+                      - generic [ref=e183]: 结果发布
+                      - text: —
+                - cell "已发布需求公告" [ref=e184]
+                - cell "添加受邀竞买方 补遗（更正、取消） 查看 报价竞买方数" [ref=e186]:
+                  - generic [ref=e187]:
+                    - generic [ref=e188] [cursor=pointer]: 添加受邀竞买方
+                    - generic [ref=e189] [cursor=pointer]: 补遗（更正、取消）
+                    - generic [ref=e190] [cursor=pointer]: 查看
+                    - generic [ref=e191] [cursor=pointer]: 报价竞买方数
+              - row [ref=e192]:
+                - cell "江北区观音桥商圈商铺租赁（第二批） 租售编号 XJZC-2026-0034 | 资产租赁 | 在线公开竞价 | 江北区 询价公告：观音桥商圈商铺租赁询价公告 | 标的 1 个 | 报名 6 家" [ref=e193]:
+                  - generic [ref=e194]:
+                    - generic [ref=e195]: 江北区观音桥商圈商铺租赁（第二批）
+                    - generic [ref=e196]: 租售编号 XJZC-2026-0034 | 资产租赁 | 在线公开竞价 | 江北区
+                    - generic [ref=e197]: 询价公告：观音桥商圈商铺租赁询价公告 | 标的 1 个 | 报名 6 家
+                - cell "发布 10-28 00:59 报名 11-01 23:59 ~ 11-09 07:59 审核 11-09 23:59 ~ 11-13 07:59 竞价 11-16 23:59 ~ 11-17 00:59" [ref=e198]:
+                  - generic [ref=e199]:
+                    - generic [ref=e200]:
+                      - generic [ref=e201]: 发布
+                      - text: 10-28 00:59
+                    - generic [ref=e202]:
+                      - generic [ref=e203]: 报名
+                      - text: 11-01 23:59 ~ 11-09 07:59
+                    - generic [ref=e204]:
+                      - generic [ref=e205]: 审核
+                      - text: 11-09 23:59 ~ 11-13 07:59
+                    - generic [ref=e206]:
+                      - generic [ref=e207]: 竞价
+                      - text: 11-16 23:59 ~ 11-17 00:59
+                - cell "报名待审核" [ref=e208]
+                - cell "报名审核" [ref=e210]
+              - row [ref=e213]:
+                - cell "渝北区国有商业用房租赁专场 租售编号 XJZC-2026-0036 | 资产租赁 | 在线公开竞价 | 渝北区 变更公告：[延期] 渝北区国有商业用房租赁延期公告 | 标的 4 个" [ref=e214]:
+                  - generic [ref=e215]:
+                    - generic [ref=e216]: 渝北区国有商业用房租赁专场
+                    - generic [ref=e217]: 租售编号 XJZC-2026-0036 | 资产租赁 | 在线公开竞价 | 渝北区
+                    - generic [ref=e218]: 变更公告：[延期] 渝北区国有商业用房租赁延期公告 | 标的 4 个
+                - cell "发布 10-24 23:59 报名 10-27 23:59 ~ 11-04 07:59 竞价 11-10 23:59 ~ 11-14 00:59 结果发布 —" [ref=e219]:
+                  - generic [ref=e220]:
+                    - generic [ref=e221]:
+                      - generic [ref=e222]: 发布
+                      - text: 10-24 23:59
+                    - generic [ref=e223]:
+                      - generic [ref=e224]: 报名
+                      - text: 10-27 23:59 ~ 11-04 07:59
+                    - generic [ref=e225]:
+                      - generic [ref=e226]: 竞价
+                      - text: 11-10 23:59 ~ 11-14 00:59
+                    - generic [ref=e227]:
+                      - generic [ref=e228]: 结果发布
+                      - text: —
+                - cell "竞价中" [ref=e229]
+                - cell "查看" [ref=e231]
+              - row [ref=e234]:
+                - cell "大渡口区文体场馆 5 年租赁权 租售编号 XJZC-2026-0061 | 资产租赁 | 综合评分 | 大渡口区 询价公告：大渡口区文体场馆租赁权询价公告 | 标的 3 个 | 报名 8 家" [ref=e235]:
+                  - generic [ref=e236]:
+                    - generic [ref=e237]: 大渡口区文体场馆 5 年租赁权
+                    - generic [ref=e238]: 租售编号 XJZC-2026-0061 | 资产租赁 | 综合评分 | 大渡口区
+                    - generic [ref=e239]: 询价公告：大渡口区文体场馆租赁权询价公告 | 标的 3 个 | 报名 8 家
+                - cell "发布 10-24 23:59 报价 10-30 23:59 ~ 11-07 07:59 结果发布 —" [ref=e240]:
+                  - generic [ref=e241]:
+                    - generic [ref=e242]:
+                      - generic [ref=e243]: 发布
+                      - text: 10-24 23:59
+                    - generic [ref=e244]:
+                      - generic [ref=e245]: 报价
+                      - text: 10-30 23:59 ~ 11-07 07:59
+                    - generic [ref=e246]:
+                      - generic [ref=e247]: 结果发布
+                      - text: —
+                - cell "待评审" [ref=e248]
+                - cell "评审 查看" [ref=e250]:
+                  - generic [ref=e251]:
+                    - generic [ref=e252] [cursor=pointer]: 评审
+                    - generic [ref=e253] [cursor=pointer]: 查看
+              - row [ref=e254]:
+                - cell "南岸区闲置办公用房处置专场 租售编号 XJZC-2026-0028 | 资产处置 | 一次性报价 | 南岸区 询价公告：闲置办公用房处置询价公告 | 标的 3 个 | 报价 5 家" [ref=e255]:
+                  - generic [ref=e256]:
+                    - generic [ref=e257]: 南岸区闲置办公用房处置专场
+                    - generic [ref=e258]: 租售编号 XJZC-2026-0028 | 资产处置 | 一次性报价 | 南岸区
+                    - generic [ref=e259]: 询价公告：闲置办公用房处置询价公告 | 标的 3 个 | 报价 5 家
+                - cell "发布 10-13 00:29 报价 10-22 23:59 ~ 11-09 00:59 结果发布 —" [ref=e260]:
+                  - generic [ref=e261]:
+                    - generic [ref=e262]:
+                      - generic [ref=e263]: 发布
+                      - text: 10-13 00:29
+                    - generic [ref=e264]:
+                      - generic [ref=e265]: 报价
+                      - text: 10-22 23:59 ~ 11-09 00:59
+                    - generic [ref=e266]:
+                      - generic [ref=e267]: 结果发布
+                      - text: —
+                - cell "待确认开标结果" [ref=e268]
+                - cell "查看 竞买方报价详情 确定开标结果" [ref=e270]:
+                  - generic [ref=e271]:
+                    - generic [ref=e272] [cursor=pointer]: 查看
+                    - generic [ref=e273] [cursor=pointer]: 竞买方报价详情
+                    - generic [ref=e274] [cursor=pointer]: 确定开标结果
+              - row [ref=e275]:
+                - cell "大渡口区闲置厂房租赁权专场 租售编号 XJZC-2026-0025 | 资产租赁 | 综合评分 | 大渡口区 询价公告：闲置厂房租赁权询价公告 | 标的 2 个 | 1 个标的自动废标" [ref=e276]:
+                  - generic [ref=e277]:
+                    - generic [ref=e278]: 大渡口区闲置厂房租赁权专场
+                    - generic [ref=e279]: 租售编号 XJZC-2026-0025 | 资产租赁 | 综合评分 | 大渡口区
+                    - generic [ref=e280]: 询价公告：闲置厂房租赁权询价公告 | 标的 2 个 | 1 个标的自动废标
+                - cell "发布 10-08 04:59 报价 10-17 23:59 ~ 10-28 00:59 结果发布 待发布" [ref=e281]:
+                  - generic [ref=e282]:
+                    - generic [ref=e283]:
+                      - generic [ref=e284]: 发布
+                      - text: 10-08 04:59
+                    - generic [ref=e285]:
+                      - generic [ref=e286]: 报价
+                      - text: 10-17 23:59 ~ 10-28 00:59
+                    - generic [ref=e287]:
+                      - generic [ref=e288]: 结果发布
+                      - text: 待发布
+                - cell "待发布结果" [ref=e289]
+                - cell "打印 发布结果公告 查看" [ref=e291]:
+                  - generic [ref=e292]:
+                    - generic [ref=e293] [cursor=pointer]: 打印
+                    - generic [ref=e294] [cursor=pointer]: 发布结果公告
+                    - generic [ref=e295] [cursor=pointer]: 查看
+              - row [ref=e296]:
+                - cell "沙坪坝区临街商铺 5 年租赁权 租售编号 XJZC-2026-0019 | 资产租赁 | 在线公开竞价 | 沙坪坝区 结果公告：沙坪坝区临街商铺租赁结果公告 | 标的 1 个" [ref=e297]:
+                  - generic [ref=e298]:
+                    - generic [ref=e299]: 沙坪坝区临街商铺 5 年租赁权
+                    - generic [ref=e300]: 租售编号 XJZC-2026-0019 | 资产租赁 | 在线公开竞价 | 沙坪坝区
+                    - generic [ref=e301]: 结果公告：沙坪坝区临街商铺租赁结果公告 | 标的 1 个
+                - cell "发布 09-27 23:59 报名 10-02 23:59 ~ 10-13 07:59 竞价 10-14 23:59 ~ 10-15 00:59 结果发布 10-18 06:19" [ref=e302]:
+                  - generic [ref=e303]:
+                    - generic [ref=e304]:
+                      - generic [ref=e305]: 发布
+                      - text: 09-27 23:59
+                    - generic [ref=e306]:
+                      - generic [ref=e307]: 报名
+                      - text: 10-02 23:59 ~ 10-13 07:59
+                    - generic [ref=e308]:
+                      - generic [ref=e309]: 竞价
+                      - text: 10-14 23:59 ~ 10-15 00:59
+                    - generic [ref=e310]:
+                      - generic [ref=e311]: 结果发布
+                      - text: 10-18 06:19
+                - cell "已发布结果公告" [ref=e312]
+                - cell "变更成交结果 快捷重新发起 打印 打印执行证明报告 查看" [ref=e314]:
+                  - generic [ref=e315]:
+                    - generic [ref=e316] [cursor=pointer]: 变更成交结果
+                    - generic [ref=e317] [cursor=pointer]: 快捷重新发起
+                    - generic [ref=e318] [cursor=pointer]: 打印
+                    - link "打印执行证明报告" [ref=e319] [cursor=pointer]:
+                      - /url: "#/admin/exec-proof-report?no=XJZC-2026-0019"
+                    - generic [ref=e320] [cursor=pointer]: 查看
+              - row [ref=e321]:
+                - cell "九龙坡区闲置仓库租赁专场 租售编号 XJZC-2026-0014 | 资产租赁 | 在线公开竞价 | 九龙坡区 参与人数不足最小家数，全部标的流拍 | 标的 2 个" [ref=e322]:
+                  - generic [ref=e323]:
+                    - generic [ref=e324]: 九龙坡区闲置仓库租赁专场
+                    - generic [ref=e325]: 租售编号 XJZC-2026-0014 | 资产租赁 | 在线公开竞价 | 九龙坡区
+                    - generic [ref=e326]: 参与人数不足最小家数，全部标的流拍 | 标的 2 个
+                - cell "发布 09-12 23:59 报名 09-17 23:59 ~ 09-28 07:59 竞价 09-29 23:59 ~ 09-30 00:59 结果发布 10-03 01:04" [ref=e327]:
+                  - generic [ref=e328]:
+                    - generic [ref=e329]:
+                      - generic [ref=e330]: 发布
+                      - text: 09-12 23:59
+                    - generic [ref=e331]:
+                      - generic [ref=e332]: 报名
+                      - text: 09-17 23:59 ~ 09-28 07:59
+                    - generic [ref=e333]:
+                      - generic [ref=e334]: 竞价
+                      - text: 09-29 23:59 ~ 09-30 00:59
+                    - generic [ref=e335]:
+                      - generic [ref=e336]: 结果发布
+                      - text: 10-03 01:04
+                - cell "竞拍结束" [ref=e337]
+                - cell "查看 快捷重新发起" [ref=e339]:
+                  - generic [ref=e340]:
+                    - generic [ref=e341] [cursor=pointer]: 查看
+                    - generic [ref=e342] [cursor=pointer]: 快捷重新发起
+              - row [ref=e343]:
+                - cell "北碚区老旧门面租赁专场 租售编号 XJZC-2026-0011 | 资产租赁 | 在线公开竞价 | 北碚区 取消公告：[取消] 北碚区老旧门面租赁取消公告 |" [ref=e344]:
+                  - generic [ref=e345]:
+                    - generic [ref=e346]: 北碚区老旧门面租赁专场
+                    - generic [ref=e347]: 租售编号 XJZC-2026-0011 | 资产租赁 | 在线公开竞价 | 北碚区
+                    - generic [ref=e348]: 取消公告：[取消] 北碚区老旧门面租赁取消公告 |
+                - cell "发布 08-28 23:59 报名 09-02 23:59 ~ 09-13 07:59 作废时间 09-15 02:31" [ref=e349]:
+                  - generic [ref=e350]:
+                    - generic [ref=e351]:
+                      - generic [ref=e352]: 发布
+                      - text: 08-28 23:59
+                    - generic [ref=e353]:
+                      - generic [ref=e354]: 报名
+                      - text: 09-02 23:59 ~ 09-13 07:59
+                    - generic [ref=e355]:
+                      - generic [ref=e356]: 作废时间
+                      - text: 09-15 02:31
+                - cell "作废" [ref=e357]
+                - cell "查看 快捷重新发起" [ref=e359]:
+                  - generic [ref=e360]:
+                    - generic [ref=e361] [cursor=pointer]: 查看
+                    - generic [ref=e362] [cursor=pointer]: 快捷重新发起
+              - row [ref=e363]:
+                - cell "江北区智能仓储中心租赁（草稿） 租售编号 XJZC-2026-0058 | 资产租赁 | 综合评分 | 江北区 标的 2 个 | 暂存草稿" [ref=e364]:
+                  - generic [ref=e365]:
+                    - generic [ref=e366]: 江北区智能仓储中心租赁（草稿）
+                    - generic [ref=e367]: 租售编号 XJZC-2026-0058 | 资产租赁 | 综合评分 | 江北区
+                    - generic [ref=e368]: 标的 2 个 | 暂存草稿
+                - cell "发布 —" [ref=e369]:
+                  - generic [ref=e371]:
+                    - generic [ref=e372]: 发布
+                    - text: —
+                - cell "暂存" [ref=e373]
+                - cell "删除 完善项目信息" [ref=e375]:
+                  - generic [ref=e376]:
+                    - generic [ref=e377] [cursor=pointer]: 删除
+                    - generic [ref=e378] [cursor=pointer]: 完善项目信息
+              - row [ref=e379]:
+                - cell "九龙坡区地面停车场 3 年租赁权 租售编号 XJZC-2026-0059 | 资产租赁 | 一次性报价 | 九龙坡区 标的 1 个 | 待发布公告" [ref=e380]:
+                  - generic [ref=e381]:
+                    - generic [ref=e382]: 九龙坡区地面停车场 3 年租赁权
+                    - generic [ref=e383]: 租售编号 XJZC-2026-0059 | 资产租赁 | 一次性报价 | 九龙坡区
+                    - generic [ref=e384]: 标的 1 个 | 待发布公告
+                - cell "发布 —" [ref=e385]:
+                  - generic [ref=e387]:
+                    - generic [ref=e388]: 发布
+                    - text: —
+                - cell "待发布需求公告" [ref=e389]
+                - cell "删除 发布项目公告" [ref=e391]:
+                  - generic [ref=e392]:
+                    - generic [ref=e393] [cursor=pointer]: 删除
+                    - generic [ref=e394] [cursor=pointer]: 发布项目公告
+          - list [ref=e395]:
+            - listitem [ref=e396]: 共 42 条 / 每页 10 条
+            - listitem "上一页" [ref=e397]:
+              - button [disabled] [ref=e398]:
+                - img "left" [ref=e399]
+            - listitem "1" [ref=e402] [cursor=pointer]
+            - listitem "2" [ref=e404] [cursor=pointer]
+            - listitem "3" [ref=e406] [cursor=pointer]
+            - listitem "4" [ref=e408] [cursor=pointer]
+            - listitem "下一页" [ref=e410] [cursor=pointer]:
+              - button [ref=e411]:
+                - img "right" [ref=e412]

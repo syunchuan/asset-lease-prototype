@@ -1,0 +1,72 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e1078]:
+    - generic [ref=e1079]:
+      - generic [ref=e1080]:
+        - generic [ref=e1081]: 租
+        - text: 资产租售管理端
+      - generic [ref=e1082]: 我的工作台 / 报价须知
+      - generic [ref=e1083]:
+        - generic [ref=e1084]: 门户首页
+        - generic [ref=e1086] [cursor=pointer]:
+          - generic [ref=e1087]: 张
+          - generic [ref=e1090]: 张*敏（执行方（采购人））
+    - generic [ref=e1092]:
+      - complementary [ref=e1093]:
+        - navigation [ref=e1095]:
+          - generic [ref=e1096]:
+            - generic [ref=e1097]: 发起
+            - generic [ref=e1098] [cursor=pointer]: 发起资产租售
+          - generic [ref=e1099]:
+            - generic [ref=e1100]: 标的
+            - generic [ref=e1101] [cursor=pointer]: 我的租售标的
+            - generic [ref=e1102] [cursor=pointer]: 中标通知书管理
+      - main [ref=e1103]:
+        - generic [ref=e1104]:
+          - heading "报价须知" [level=4] [ref=e1106]
+          - generic [ref=e1107]: 公告详情/报价须知
+          - generic [ref=e1108]:
+            - generic [ref=e1110]:
+              - generic [ref=e1111]: 南岸区花园路社区配套用房 A 栋 3 年租赁权 · 报价须知
+              - generic [ref=e1112]: 须知 / 协议
+            - generic [ref=e1115]:
+              - heading "一次性报价须知" [level=3] [ref=e1116]
+              - generic [ref=e1117]:
+                - paragraph [ref=e1118]: 竞买方应为行采家采购服务平台有效注册用户（供应商身份或个人用户身份，具体按标的要求），并满足标的其他要求。
+                - paragraph [ref=e1119]: 竞买方参与报价前须缴纳报价本标的服务费100元（计算标准为：按标的底价的1%收取，单笔最低100元，单笔最高20000元。），结果公示后，若竞买方未成交，系统将根据该竞买方报价时的支付记录自动退回该笔款项。（咨询电话：023-60361111(工作日)，19132983333(节假日)，023-60362222(工作日)，19132987777(节假日)）。
+                - paragraph [ref=e1120]: 须在标的规定的有效时间段内，按报价要求作实质性响应后完成报价。
+                - paragraph [ref=e1121]: 在符合标的要求的竞买方数量不少于“3家”的前提下，按“报价最高”的原则推荐成交竞买方，如出现两个及以上竞买方报价相同且均为最高，则按优先权人优先的原则推荐成交竞买方。
+                - paragraph [ref=e1122]: 竞买方须在标的公告要求的报价时间内，登录平台进行网上报价，报价独立进行，并按标的要求真实填写报价信息、上传要求附件及响应文件。
+                - paragraph [ref=e1123]: 竞买成功后，竞买方须向平台建设服务方缴纳平台技术服务费（计算标准为：按成交金额的1%收取，单笔最低100元，单笔最高20000元。），若预支付服务费扣取后仍不足以支付平台技术服务费的，竞买方须对所欠款项向平台建设服务方进行补缴。
+                - paragraph [ref=e1124]: 对交易过程中有异议，应向竞卖方或平台建设服务方反馈。
+                - paragraph [ref=e1125]: 如系统出现不可预计的故障影响标的报价，将发布延迟报价通知。
+                - paragraph [ref=e1126]: 竞买方应管理好平台登录认证信息，因保管不妥造成损失将自行负责。
+                - paragraph [ref=e1127]: 竞买方应诚信经营，如违反相关条例将按运行规则处理。
+              - generic [ref=e1128]:
+                - generic [ref=e1129]: 保证金
+                - generic [ref=e1132]:
+                  - alert [ref=e1133]:
+                    - img "exclamation-circle" [ref=e1134]
+                    - generic [ref=e1137]: 本项目保证金已全面启用电子保函服务，供应商须在线申请保函后方可参与在线报价。
+                  - table [ref=e1142]:
+                    - rowgroup [ref=e1143]:
+                      - row [ref=e1144]:
+                        - 'cell "保证金金额 : ¥ 18,000.00 元" [ref=e1145]':
+                          - generic [ref=e1146]:
+                            - generic [ref=e1147]: "保证金金额 :"
+                            - generic [ref=e1148]: ¥ 18,000.00 元
+                  - generic [ref=e1149]: 您当前尚未成功申请保函，请 前往申请
+          - generic [ref=e1151]:
+            - generic [ref=e1152] [cursor=pointer]:
+              - checkbox "我已阅读，并确认以上信息" [checked] [ref=e1154]
+              - generic [ref=e1156]: 我已阅读，并确认以上信息
+            - generic [ref=e1157]:
+              - button "下一步" [ref=e1158] [cursor=pointer]
+              - button "取 消" [ref=e1160] [cursor=pointer]
+  - tooltip "exclamation-circle 确认无误？ 取 消 确 定" [ref=e1165]:
+    - generic [ref=e1166]:
+      - generic [ref=e1167]:
+        - img "exclamation-circle" [ref=e1169]
+        - generic [ref=e1172]: 确认无误？
+      - generic [ref=e1173]:
+        - button "取 消" [ref=e1174] [cursor=pointer]
+        - button "确 定" [ref=e1176] [cursor=pointer]

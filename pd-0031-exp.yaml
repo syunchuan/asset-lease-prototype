@@ -1,0 +1,259 @@
+- generic [ref=e3]:
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]: 租
+      - text: 资产租售管理端
+    - generic [ref=e7]: 我的工作台 / 项目详情
+    - generic [ref=e8]:
+      - generic [ref=e9]: 门户首页
+      - generic [ref=e11] [cursor=pointer]:
+        - generic [ref=e12]: 张
+        - generic [ref=e15]: 张*敏（执行方（采购人））
+  - generic [ref=e17]:
+    - complementary [ref=e18]:
+      - navigation [ref=e20]:
+        - generic [ref=e21]:
+          - generic [ref=e22]: 发起
+          - generic [ref=e23] [cursor=pointer]: 发起资产租售
+        - generic [ref=e24]:
+          - generic [ref=e25]: 项目
+          - generic [ref=e26] [cursor=pointer]: 我的租售项目
+          - generic [ref=e27] [cursor=pointer]: 中标通知书管理
+    - main [ref=e28]:
+      - generic [ref=e29]:
+        - heading "渝中区国有闲置资产专场（第一批）" [level=4] [ref=e31]
+        - generic [ref=e32]:
+          - generic [ref=e33]:
+            - generic [ref=e34]:
+              - generic [ref=e35]: 渝中区国有闲置资产专场（第一批）
+              - generic [ref=e36]:
+                - generic [ref=e37]: 租售编号 XJZC-2026-0031
+                - generic [ref=e38]: 资产租赁
+                - generic [ref=e39]: 在线公开竞价
+                - generic [ref=e40]: 渝中区
+                - generic [ref=e41]: 已发布需求公告
+            - generic [ref=e42]:
+              - button "补 遗" [ref=e43] [cursor=pointer]
+              - button "取消公告" [ref=e45] [cursor=pointer]
+              - button "查看报名" [ref=e47] [cursor=pointer]
+              - button "流转记录" [ref=e49] [cursor=pointer]
+          - generic [ref=e51]:
+            - generic [ref=e52]:
+              - generic [ref=e53]: ✓
+              - text: 填写项目信息
+            - generic [ref=e54]:
+              - generic [ref=e55]: ✓
+              - text: 发布项目公告
+            - generic [ref=e56]:
+              - generic [ref=e57]: "3"
+              - text: 竞买方报名
+            - generic [ref=e58]:
+              - generic [ref=e59]: "4"
+              - text: 资格预审
+            - generic [ref=e60]:
+              - generic [ref=e61]: "5"
+              - text: 在线竞价
+            - generic [ref=e62]:
+              - generic [ref=e63]: "6"
+              - text: 确认竞价结果
+            - generic [ref=e64]:
+              - generic [ref=e65]: "7"
+              - text: 发布结果公告
+        - generic [ref=e66]:
+          - generic [ref=e67]: 项目信息
+          - generic [ref=e70]:
+            - generic [ref=e71]:
+              - generic [ref=e72]: 项目名称
+              - generic [ref=e73]: 渝中区国有闲置资产专场（第一批）
+            - generic [ref=e74]:
+              - generic [ref=e75]: 租售编号
+              - generic [ref=e76]: XJZC-2026-0031
+            - generic [ref=e77]:
+              - generic [ref=e78]: 流转方式
+              - generic [ref=e79]: 资产租赁
+            - generic [ref=e80]:
+              - generic [ref=e81]: 竞价模式
+              - generic [ref=e82]: 在线公开竞价
+            - generic [ref=e83]:
+              - generic [ref=e84]: 项目区域
+              - generic [ref=e85]: 渝中区
+            - generic [ref=e86]:
+              - generic [ref=e87]: 标的数量
+              - generic [ref=e88]: 2 个
+            - generic [ref=e89]:
+              - generic [ref=e90]: 租售方
+              - generic [ref=e91]: 重庆市渝中区机关事务管理局
+            - generic [ref=e92]:
+              - generic [ref=e93]: 租售执行方
+              - generic [ref=e94]: 重庆市渝中区公共资源交易中心
+            - generic [ref=e95]:
+              - generic [ref=e96]: 联系人
+              - generic [ref=e97]: 王老师 023-6388 1234
+            - generic [ref=e98]:
+              - generic [ref=e99]: 公告名称
+              - generic [ref=e100]: 渝中区解放碑临街门面 3 年租赁权询价公告
+            - generic [ref=e101]:
+              - generic [ref=e102]: 报名时间
+              - generic [ref=e103]: 11-10 00:05 ~ 11-19 08:05
+            - generic [ref=e104]:
+              - generic [ref=e105]: 竞价时间
+              - generic [ref=e106]: 11-22 00:05 ~ 11-22 01:05
+            - generic [ref=e107]:
+              - generic [ref=e108]: 结果发布时间
+              - generic [ref=e109]: —
+        - generic [ref=e110]:
+          - generic [ref=e111]:
+            - generic [ref=e112]: 标的信息
+            - generic [ref=e113]: 点击左侧箭头在行下方内联展开详情（手风琴，一次一个）
+          - table [ref=e121]:
+            - rowgroup [ref=e131]:
+              - row [ref=e132]:
+                - columnheader [ref=e133]
+                - columnheader "标的编号" [ref=e134]
+                - columnheader "标的名称" [ref=e135]
+                - columnheader "起拍价" [ref=e136]
+                - columnheader "面积" [ref=e137]
+                - columnheader "所在地" [ref=e138]
+                - columnheader "竞价方式" [ref=e139]
+                - columnheader "状态" [ref=e140]
+            - rowgroup [ref=e141]:
+              - row [ref=e297]:
+                - cell [ref=e298]:
+                  - button "关闭行" [expanded] [active] [ref=e299] [cursor=pointer]
+                - cell "XJZC-2026-0031" [ref=e145]
+                - cell "渝中区解放碑临街门面 3 年租赁权" [ref=e146]
+                - cell "¥ 60 元/平方米/月" [ref=e147]
+                - cell "120.50 ㎡" [ref=e148]
+                - cell "渝中区" [ref=e149]
+                - cell "在线公开竞价" [ref=e150]
+                - cell "报名截止" [ref=e151]
+              - row [ref=e300]:
+                - cell "基本信息 标的编号：XJZC-2026-0031 标的类别：商铺/写字楼 面积：120.50 ㎡ 所在地：重庆市 渝中区 解放碑街道 民生路 28 号 1 层 标的描述（富文本）： 标的位于渝中区解放碑中央商务区核心地段，临主街，人流量大，适合零售、餐饮等业态经营。 租期 3 年；租金按「每平米每月」计价，报价按月租金计。 租期内第 25 个月起租金按 5% 递增，每 24 个月递增一次。 业务配置 保证金：¥ 20,000 竞价涨价基数：500 元 / 次 原承租人优先权：已公示 · 同价优先成交（重庆某某商贸有限公司） 免租期：2 个月 门户端标的详情 关闭面板" [ref=e301]:
+                  - generic [ref=e302]:
+                    - generic [ref=e303]:
+                      - generic [ref=e304]: 基本信息
+                      - generic [ref=e305]:
+                        - generic [ref=e306]: 标的编号：XJZC-2026-0031
+                        - generic [ref=e307]: 标的类别：商铺/写字楼
+                        - generic [ref=e308]: 面积：120.50 ㎡
+                        - generic [ref=e309]: 所在地：重庆市 渝中区 解放碑街道 民生路 28 号 1 层
+                        - generic [ref=e310]: 标的描述（富文本）：
+                      - generic [ref=e311]:
+                        - paragraph [ref=e312]: 标的位于渝中区解放碑中央商务区核心地段，临主街，人流量大，适合零售、餐饮等业态经营。
+                        - paragraph [ref=e313]: 租期 3 年；租金按「每平米每月」计价，报价按月租金计。
+                        - paragraph [ref=e314]: 租期内第 25 个月起租金按 5% 递增，每 24 个月递增一次。
+                    - generic [ref=e315]:
+                      - generic [ref=e316]: 业务配置
+                      - generic [ref=e317]:
+                        - generic [ref=e318]: 保证金：¥ 20,000
+                        - generic [ref=e319]: 竞价涨价基数：500 元 / 次
+                        - generic [ref=e320]: 原承租人优先权：已公示 · 同价优先成交（重庆某某商贸有限公司）
+                        - generic [ref=e321]: 免租期：2 个月
+                      - generic [ref=e322]:
+                        - button "门户端标的详情" [ref=e323] [cursor=pointer]
+                        - button "关闭面板" [ref=e325] [cursor=pointer]
+              - row [ref=e153]:
+                - cell [ref=e154]:
+                  - button "展开行" [ref=e155] [cursor=pointer]
+                - cell "XJZC-2026-0032" [ref=e156]
+                - cell "渝中区民生路临街商铺 2 年租赁权" [ref=e157]
+                - cell "¥ 70 元/平方米/月" [ref=e158]
+                - cell "86.00 ㎡" [ref=e159]
+                - cell "渝中区" [ref=e160]
+                - cell "在线公开竞价" [ref=e161]
+                - cell "报名截止" [ref=e162]
+        - generic [ref=e164]:
+          - generic [ref=e165]:
+            - generic [ref=e166]: 报名情况
+            - button "进入资格预审" [ref=e168] [cursor=pointer]
+          - generic [ref=e170]:
+            - generic [ref=e171]:
+              - generic [ref=e172]: 报名家数 12
+              - generic [ref=e173]: 已通过 4
+              - generic [ref=e174]: 已退回 2
+              - generic [ref=e175]: 待审核 6
+              - generic [ref=e176]: 报名截止 2026-11-19 08:05
+              - generic [ref=e177]: 审核截止 2026-11-20 08:05
+            - table [ref=e184]:
+              - rowgroup [ref=e192]:
+                - row [ref=e193]:
+                  - columnheader [ref=e194]
+                  - columnheader "标的" [ref=e195]
+                  - columnheader "报名家数" [ref=e196]
+                  - columnheader "已通过" [ref=e197]
+                  - columnheader "已退回" [ref=e198]
+                  - columnheader "待审核" [ref=e199]
+              - rowgroup [ref=e200]:
+                - row [ref=e201]:
+                  - cell [ref=e202]:
+                    - button "展开行" [ref=e203] [cursor=pointer]
+                  - cell "XJZC-2026-0031 解放碑临街门面" [ref=e204]
+                  - cell "6" [ref=e205]
+                  - cell "2" [ref=e206]
+                  - cell "1" [ref=e207]
+                  - cell "3" [ref=e208]
+                - row [ref=e209]:
+                  - cell [ref=e210]:
+                    - button "展开行" [ref=e211] [cursor=pointer]
+                  - cell "XJZC-2026-0032 民生路商铺" [ref=e212]
+                  - cell "6" [ref=e213]
+                  - cell "2" [ref=e214]
+                  - cell "1" [ref=e215]
+                  - cell "3" [ref=e216]
+            - generic [ref=e217]: 点击行首箭头展开该标的的报名明细；名单仅含竞买方报名信息与审核状态，未授权角色将隐藏报名家数明细（REQ-128）。
+        - generic [ref=e218]:
+          - generic [ref=e219]: 报价 / 竞价记录
+          - generic [ref=e221]:
+            - generic [ref=e222]: 参与竞买方名单（已通过报名，开标前不公布报价；展开行查看该标的名单）
+            - table [ref=e229]:
+              - rowgroup [ref=e234]:
+                - row [ref=e235]:
+                  - columnheader [ref=e236]
+                  - columnheader "标的" [ref=e237]
+                  - columnheader "已通过家数" [ref=e238]
+              - rowgroup [ref=e239]:
+                - row [ref=e240]:
+                  - cell [ref=e241]:
+                    - button "展开行" [ref=e242] [cursor=pointer]
+                  - cell "XJZC-2026-0031 解放碑临街门面" [ref=e243]
+                  - cell "2" [ref=e244]
+                - row [ref=e245]:
+                  - cell [ref=e246]:
+                    - button "展开行" [ref=e247] [cursor=pointer]
+                  - cell "XJZC-2026-0032 民生路商铺" [ref=e248]
+                  - cell "2" [ref=e249]
+            - generic [ref=e250]: 开标前仅展示竞买方名单，报价明细开标后公布（REQ-128）。
+        - generic [ref=e251]:
+          - generic [ref=e252]: 公告列表
+          - generic [ref=e254]:
+            - generic [ref=e255]:
+              - generic [ref=e256]: 询价公告
+              - generic [ref=e257] [cursor=pointer]: 渝中区解放碑临街门面 3 年租赁权询价公告
+              - generic [ref=e258]: 标的 2 个
+            - generic [ref=e259]:
+              - text: 公告链接在新窗口打开门户端公告详情；延期复用变更类型 +
+              - code [ref=e260]: "[延期]"
+              - text: 标题前缀，系统不提供自动延期。
+        - generic [ref=e262]:
+          - generic [ref=e263]:
+            - generic [ref=e264]: 流转记录
+            - generic [ref=e265]: 项目状态变更时间线（REQ-132）
+          - list [ref=e267]:
+            - listitem [ref=e268]:
+              - generic [ref=e272]:
+                - text: 已发布需求公告 11-10 00:05 ~ 11-19 08:05
+                - generic [ref=e273]: 操作人：王老师 023-6388 1234 | 租售编号 XJZC-2026-0031 | 渝中区解放碑临街门面 3 年租赁权询价公告
+            - listitem [ref=e274]:
+              - generic [ref=e277]: 报名 11-10 00:05 ~ 11-19 08:05
+            - listitem [ref=e279]:
+              - generic [ref=e282]: 竞价 11-22 00:05 ~ 11-22 01:05
+            - listitem [ref=e284]:
+              - generic [ref=e288]:
+                - generic [ref=e289]: XJZC-2026-0031 解放碑临街门面
+                - text: 在线公开竞价
+                - generic [ref=e290]: 报名 2026-10-22 00:05 ～ 2026-10-29 08:05；竞价区间 2026-10-30 00:05 ～ 2026-10-31 08:05 | 当前状态：报名截止
+            - listitem [ref=e291]:
+              - generic [ref=e294]:
+                - generic [ref=e295]: XJZC-2026-0032 民生路商铺
+                - text: 在线公开竞价
+                - generic [ref=e296]: 报名 2026-10-22 00:05 ～ 2026-10-29 08:05；竞价区间 2026-10-30 00:05 ～ 2026-10-31 08:05 | 当前状态：报名截止

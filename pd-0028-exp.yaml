@@ -1,0 +1,252 @@
+- generic [ref=e3]:
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]: 租
+      - text: 资产租售管理端
+    - generic [ref=e7]: 我的工作台 / 项目详情
+    - generic [ref=e8]:
+      - generic [ref=e9]: 门户首页
+      - generic [ref=e11] [cursor=pointer]:
+        - generic [ref=e12]: 张
+        - generic [ref=e15]: 张*敏（执行方（采购人））
+  - generic [ref=e17]:
+    - complementary [ref=e18]:
+      - navigation [ref=e20]:
+        - generic [ref=e21]:
+          - generic [ref=e22]: 发起
+          - generic [ref=e23] [cursor=pointer]: 发起资产租售
+        - generic [ref=e24]:
+          - generic [ref=e25]: 项目
+          - generic [ref=e26] [cursor=pointer]: 我的租售项目
+          - generic [ref=e27] [cursor=pointer]: 中标通知书管理
+    - main [ref=e28]:
+      - generic [ref=e29]:
+        - heading "南岸区闲置办公用房处置专场" [level=4] [ref=e31]
+        - generic [ref=e32]:
+          - generic [ref=e33]:
+            - generic [ref=e34]:
+              - generic [ref=e35]: 南岸区闲置办公用房处置专场
+              - generic [ref=e36]:
+                - generic [ref=e37]: 租售编号 XJZC-2026-0028
+                - generic [ref=e38]: 资产处置
+                - generic [ref=e39]: 一次性报价
+                - generic [ref=e40]: 南岸区
+                - generic [ref=e41]: 待确认开标结果
+            - generic [ref=e42]:
+              - button "进入开标室" [ref=e43] [cursor=pointer]
+              - button "流转记录" [ref=e45] [cursor=pointer]
+          - generic [ref=e47]:
+            - generic [ref=e48]:
+              - generic [ref=e49]: ✓
+              - text: 填写项目信息
+            - generic [ref=e50]:
+              - generic [ref=e51]: ✓
+              - text: 发布项目公告
+            - generic [ref=e52]:
+              - generic [ref=e53]: ✓
+              - text: 竞买方报价
+            - generic [ref=e54]:
+              - generic [ref=e55]: ✓
+              - text: 开标
+            - generic [ref=e56]:
+              - generic [ref=e57]: "5"
+              - text: 确认开标结果
+            - generic [ref=e58]:
+              - generic [ref=e59]: "6"
+              - text: 发布结果公告
+        - generic [ref=e60]:
+          - generic [ref=e61]: 项目信息
+          - generic [ref=e64]:
+            - generic [ref=e65]:
+              - generic [ref=e66]: 项目名称
+              - generic [ref=e67]: 南岸区闲置办公用房处置专场
+            - generic [ref=e68]:
+              - generic [ref=e69]: 租售编号
+              - generic [ref=e70]: XJZC-2026-0028
+            - generic [ref=e71]:
+              - generic [ref=e72]: 流转方式
+              - generic [ref=e73]: 资产处置
+            - generic [ref=e74]:
+              - generic [ref=e75]: 竞价模式
+              - generic [ref=e76]: 一次性报价
+            - generic [ref=e77]:
+              - generic [ref=e78]: 项目区域
+              - generic [ref=e79]: 南岸区
+            - generic [ref=e80]:
+              - generic [ref=e81]: 标的数量
+              - generic [ref=e82]: 3 个
+            - generic [ref=e83]:
+              - generic [ref=e84]: 租售方
+              - generic [ref=e85]: 重庆市渝中区机关事务管理局
+            - generic [ref=e86]:
+              - generic [ref=e87]: 租售执行方
+              - generic [ref=e88]: 重庆市渝中区公共资源交易中心
+            - generic [ref=e89]:
+              - generic [ref=e90]: 联系人
+              - generic [ref=e91]: 王老师 023-6388 1234
+            - generic [ref=e92]:
+              - generic [ref=e93]: 公告名称
+              - generic [ref=e94]: 闲置办公用房处置询价公告
+            - generic [ref=e95]:
+              - generic [ref=e96]: 报价时间
+              - generic [ref=e97]: 10-23 00:06 ~ 11-09 01:06
+            - generic [ref=e98]:
+              - generic [ref=e99]: 结果发布时间
+              - generic [ref=e100]: —
+        - generic [ref=e101]:
+          - generic [ref=e102]:
+            - generic [ref=e103]: 标的信息
+            - generic [ref=e104]: 点击左侧箭头在行下方内联展开详情（手风琴，一次一个）
+          - table [ref=e112]:
+            - rowgroup [ref=e122]:
+              - row [ref=e123]:
+                - columnheader [ref=e124]
+                - columnheader "标的编号" [ref=e125]
+                - columnheader "标的名称" [ref=e126]
+                - columnheader "限价" [ref=e127]
+                - columnheader "面积" [ref=e128]
+                - columnheader "所在地" [ref=e129]
+                - columnheader "竞价方式" [ref=e130]
+                - columnheader "状态" [ref=e131]
+            - rowgroup [ref=e132]:
+              - row [ref=e133]:
+                - cell [ref=e134]:
+                  - button "展开行" [ref=e135] [cursor=pointer]
+                - cell "XJZC-2026-0028" [ref=e136]
+                - cell "南岸区南坪商圈办公用房（整层）处置" [ref=e137]
+                - cell "¥ 1,200,000 元（总价）" [ref=e138]
+                - cell "860 ㎡" [ref=e139]
+                - cell "南岸区" [ref=e140]
+                - cell "一次性报价" [ref=e141]
+                - cell "报价截止" [ref=e142]
+              - row [ref=e144]:
+                - cell [ref=e145]:
+                  - button "展开行" [ref=e146] [cursor=pointer]
+                - cell "XJZC-2026-0029" [ref=e147]
+                - cell "南岸区南坪老旧办公楼处置" [ref=e148]
+                - cell "¥ 560,000 元（总价）" [ref=e149]
+                - cell "520 ㎡" [ref=e150]
+                - cell "南岸区" [ref=e151]
+                - cell "一次性报价" [ref=e152]
+                - cell "报价截止" [ref=e153]
+              - row [ref=e296]:
+                - cell [ref=e297]:
+                  - button "关闭行" [expanded] [active] [ref=e298] [cursor=pointer]
+                - cell "XJZC-2026-0030" [ref=e158]
+                - cell "南岸区茶园新区配套用房处置" [ref=e159]
+                - cell "¥ 880,000 元（总价）" [ref=e160]
+                - cell "310 ㎡" [ref=e161]
+                - cell "南岸区" [ref=e162]
+                - cell "一次性报价" [ref=e163]
+                - cell "报价截止" [ref=e164]
+              - row [ref=e299]:
+                - cell "基本信息 标的编号：XJZC-2026-0030 标的类别：其他资产 面积：310 ㎡ 所在地：重庆市 南岸区 南坪街道 南坪西路 12 号 标的描述（富文本）： 南岸区茶园新区配套用房处置，公开处置，现状交付，具体以标的现状为准。 业务配置 保证金：¥ 44,000 原承租人优先权：无 免租期：无 门户端标的详情 关闭面板" [ref=e300]:
+                  - generic [ref=e301]:
+                    - generic [ref=e302]:
+                      - generic [ref=e303]: 基本信息
+                      - generic [ref=e304]:
+                        - generic [ref=e305]: 标的编号：XJZC-2026-0030
+                        - generic [ref=e306]: 标的类别：其他资产
+                        - generic [ref=e307]: 面积：310 ㎡
+                        - generic [ref=e308]: 所在地：重庆市 南岸区 南坪街道 南坪西路 12 号
+                        - generic [ref=e309]: 标的描述（富文本）：
+                      - paragraph [ref=e311]: 南岸区茶园新区配套用房处置，公开处置，现状交付，具体以标的现状为准。
+                    - generic [ref=e312]:
+                      - generic [ref=e313]: 业务配置
+                      - generic [ref=e314]:
+                        - generic [ref=e315]: 保证金：¥ 44,000
+                        - generic [ref=e316]: 原承租人优先权：无
+                        - generic [ref=e317]: 免租期：无
+                      - generic [ref=e318]:
+                        - button "门户端标的详情" [ref=e319] [cursor=pointer]
+                        - button "关闭面板" [ref=e321] [cursor=pointer]
+        - generic [ref=e166]:
+          - generic [ref=e167]: 报价 / 竞价记录
+          - table [ref=e176]:
+            - rowgroup [ref=e182]:
+              - row [ref=e183]:
+                - columnheader [ref=e184]
+                - columnheader "标的" [ref=e185]
+                - columnheader "出价次数" [ref=e186]
+                - columnheader "最高报价" [ref=e187]
+            - rowgroup [ref=e188]:
+              - row [ref=e189]:
+                - cell [ref=e190]:
+                  - button "展开行" [ref=e191] [cursor=pointer]
+                - cell "XJZC-2026-0028 南坪办公用房" [ref=e192]
+                - cell "2 次" [ref=e193]
+                - cell "¥ 1,225,000.00" [ref=e194]
+              - row [ref=e195]:
+                - cell [ref=e196]:
+                  - button "展开行" [ref=e197] [cursor=pointer]
+                - cell "XJZC-2026-0029 南坪老旧办公楼" [ref=e198]
+                - cell "1 次" [ref=e199]
+                - cell "¥ 568,000.00" [ref=e200]
+              - row [ref=e201]:
+                - cell [ref=e202]:
+                  - button "展开行" [ref=e203] [cursor=pointer]
+                - cell "XJZC-2026-0030 茶园配套用房" [ref=e204]
+                - cell "1 次" [ref=e205]
+                - cell "¥ 886,000.00" [ref=e206]
+        - generic [ref=e207]:
+          - generic [ref=e208]: 开标与结果
+          - table [ref=e217]:
+            - rowgroup [ref=e223]:
+              - row [ref=e224]:
+                - columnheader "标的" [ref=e225]
+                - columnheader "结果" [ref=e226]
+                - columnheader "最高报价" [ref=e227]
+                - columnheader "出价次数" [ref=e228]
+            - rowgroup [ref=e229]:
+              - row [ref=e230]:
+                - cell "XJZC-2026-0028 南岸区南坪商圈办公用房（整层）处置" [ref=e231]
+                - cell "报价截止" [ref=e232]
+                - cell "¥ 1,225,000.00" [ref=e234]
+                - cell "2 次" [ref=e235]
+              - row [ref=e236]:
+                - cell "XJZC-2026-0029 南岸区南坪老旧办公楼处置" [ref=e237]
+                - cell "报价截止" [ref=e238]
+                - cell "¥ 568,000.00" [ref=e240]
+                - cell "1 次" [ref=e241]
+              - row [ref=e242]:
+                - cell "XJZC-2026-0030 南岸区茶园新区配套用房处置" [ref=e243]
+                - cell "报价截止" [ref=e244]
+                - cell "¥ 886,000.00" [ref=e246]
+                - cell "1 次" [ref=e247]
+        - generic [ref=e248]:
+          - generic [ref=e249]: 公告列表
+          - generic [ref=e251]:
+            - generic [ref=e252]:
+              - generic [ref=e253]: 询价公告
+              - generic [ref=e254] [cursor=pointer]: 闲置办公用房处置询价公告
+              - generic [ref=e255]: 标的 3 个 | 报价 5 家
+            - generic [ref=e256]:
+              - text: 公告链接在新窗口打开门户端公告详情；延期复用变更类型 +
+              - code [ref=e257]: "[延期]"
+              - text: 标题前缀，系统不提供自动延期。
+        - generic [ref=e259]:
+          - generic [ref=e260]:
+            - generic [ref=e261]: 流转记录
+            - generic [ref=e262]: 项目状态变更时间线（REQ-132）
+          - list [ref=e264]:
+            - listitem [ref=e265]:
+              - generic [ref=e269]:
+                - text: 待确认开标结果 10-23 00:06 ~ 11-09 01:06
+                - generic [ref=e270]: 操作人：王老师 023-6388 1234 | 租售编号 XJZC-2026-0028 | 闲置办公用房处置询价公告
+            - listitem [ref=e271]:
+              - generic [ref=e274]: 报价 10-23 00:06 ~ 11-09 01:06
+            - listitem [ref=e276]:
+              - generic [ref=e280]:
+                - generic [ref=e281]: XJZC-2026-0028 南坪办公用房
+                - text: 一次性报价
+                - generic [ref=e282]: 报价区间 2026-10-25 00:06 ～ 2026-10-31 08:06 | 当前状态：报价截止
+            - listitem [ref=e283]:
+              - generic [ref=e287]:
+                - generic [ref=e288]: XJZC-2026-0029 南坪老旧办公楼
+                - text: 一次性报价
+                - generic [ref=e289]: 报价区间 2026-10-25 00:06 ～ 2026-10-31 08:06 | 当前状态：报价截止
+            - listitem [ref=e290]:
+              - generic [ref=e293]:
+                - generic [ref=e294]: XJZC-2026-0030 茶园配套用房
+                - text: 一次性报价
+                - generic [ref=e295]: 报价区间 2026-10-25 00:06 ～ 2026-10-31 08:06 | 当前状态：报价截止

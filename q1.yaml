@@ -1,0 +1,63 @@
+- generic [ref=e3]:
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]: 租
+      - text: 资产租售管理端
+    - generic [ref=e7]: 我的工作台 / 报价须知
+    - generic [ref=e8]:
+      - generic [ref=e9]: 门户首页
+      - generic [ref=e11] [cursor=pointer]:
+        - generic [ref=e12]: 张
+        - generic [ref=e15]: 张*敏（执行方（采购人））
+  - generic [ref=e17]:
+    - complementary [ref=e18]:
+      - navigation [ref=e20]:
+        - generic [ref=e21]:
+          - generic [ref=e22]: 发起
+          - generic [ref=e23] [cursor=pointer]: 发起资产租售
+        - generic [ref=e24]:
+          - generic [ref=e25]: 标的
+          - generic [ref=e26] [cursor=pointer]: 我的租售标的
+          - generic [ref=e27] [cursor=pointer]: 中标通知书管理
+    - main [ref=e28]:
+      - generic [ref=e29]:
+        - heading "报价须知" [level=4] [ref=e31]
+        - generic [ref=e32]: 公告详情/报价须知
+        - generic [ref=e33]:
+          - generic [ref=e35]:
+            - generic [ref=e36]: 南岸区花园路社区配套用房 A 栋 3 年租赁权 · 报价须知
+            - generic [ref=e37]: 须知 / 协议
+          - generic [ref=e40]:
+            - heading "一次性报价须知" [level=3] [ref=e41]
+            - generic [ref=e42]:
+              - paragraph [ref=e43]: 竞买方应为行采家采购服务平台有效注册用户（供应商身份或个人用户身份，具体按标的要求），并满足标的其他要求。
+              - paragraph [ref=e44]: 竞买方参与报价前须缴纳报价本标的服务费100元（计算标准为：按标的底价的1%收取，单笔最低100元，单笔最高20000元。），结果公示后，若竞买方未成交，系统将根据该竞买方报价时的支付记录自动退回该笔款项。（咨询电话：023-60361111(工作日)，19132983333(节假日)，023-60362222(工作日)，19132987777(节假日)）。
+              - paragraph [ref=e45]: 须在标的规定的有效时间段内，按报价要求作实质性响应后完成报价。
+              - paragraph [ref=e46]: 在符合标的要求的竞买方数量不少于“3家”的前提下，按“报价最高”的原则推荐成交竞买方，如出现两个及以上竞买方报价相同且均为最高，则按优先权人优先的原则推荐成交竞买方。
+              - paragraph [ref=e47]: 竞买方须在标的公告要求的报价时间内，登录平台进行网上报价，报价独立进行，并按标的要求真实填写报价信息、上传要求附件及响应文件。
+              - paragraph [ref=e48]: 竞买成功后，竞买方须向平台建设服务方缴纳平台技术服务费（计算标准为：按成交金额的1%收取，单笔最低100元，单笔最高20000元。），若预支付服务费扣取后仍不足以支付平台技术服务费的，竞买方须对所欠款项向平台建设服务方进行补缴。
+              - paragraph [ref=e49]: 对交易过程中有异议，应向竞卖方或平台建设服务方反馈。
+              - paragraph [ref=e50]: 如系统出现不可预计的故障影响标的报价，将发布延迟报价通知。
+              - paragraph [ref=e51]: 竞买方应管理好平台登录认证信息，因保管不妥造成损失将自行负责。
+              - paragraph [ref=e52]: 竞买方应诚信经营，如违反相关条例将按运行规则处理。
+            - generic [ref=e53]:
+              - generic [ref=e54]: 保证金
+              - generic [ref=e57]:
+                - alert [ref=e58]:
+                  - img "exclamation-circle" [ref=e59]
+                  - generic [ref=e62]: 本项目保证金已全面启用电子保函服务，供应商须在线申请保函后方可参与在线报价。
+                - table [ref=e67]:
+                  - rowgroup [ref=e68]:
+                    - row [ref=e69]:
+                      - 'cell "保证金金额 : ¥ 18,000.00 元" [ref=e70]':
+                        - generic [ref=e71]:
+                          - generic [ref=e72]: "保证金金额 :"
+                          - generic [ref=e73]: ¥ 18,000.00 元
+                - generic [ref=e74]: 您当前尚未成功申请保函，请 前往申请
+        - generic [ref=e76]:
+          - generic [ref=e77] [cursor=pointer]:
+            - checkbox "我已阅读，并确认以上信息" [ref=e79]
+            - generic [ref=e81]: 我已阅读，并确认以上信息
+          - generic [ref=e82]:
+            - button "下一步" [ref=e83]
+            - button "取 消" [ref=e85] [cursor=pointer]

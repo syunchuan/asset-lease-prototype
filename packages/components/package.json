@@ -1,0 +1,24 @@
+{
+  "name": "@prototype/components",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.tsx",
+  "types": "src/index.tsx",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "antd": ">=4",
+    "react": ">=17",
+    "styled-components": ">=5"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.24",
+    "@types/styled-components": "5.1.35",
+    "antd": "4.24.16",
+    "react": "18.3.1",
+    "styled-components": "5.3.11",
+    "typescript": "5.9.3"
+  }
+}

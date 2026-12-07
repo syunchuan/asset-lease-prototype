@@ -1,0 +1,144 @@
+- generic [ref=e1078]:
+  - generic [ref=e1079]:
+    - generic [ref=e1080]:
+      - generic [ref=e1081]: 租
+      - text: 资产租售管理端
+    - generic [ref=e1082]: 我的工作台 / 网上报名-报价
+    - generic [ref=e1083]:
+      - generic [ref=e1084]: 门户首页
+      - generic [ref=e1086] [cursor=pointer]:
+        - generic [ref=e1087]: 张
+        - generic [ref=e1090]: 张*敏（执行方（采购人））
+  - generic [ref=e1092]:
+    - complementary [ref=e1093]:
+      - navigation [ref=e1095]:
+        - generic [ref=e1096]:
+          - generic [ref=e1097]: 发起
+          - generic [ref=e1098] [cursor=pointer]: 发起资产租售
+        - generic [ref=e1099]:
+          - generic [ref=e1100]: 标的
+          - generic [ref=e1101] [cursor=pointer]: 我的租售标的
+          - generic [ref=e1102] [cursor=pointer]: 中标通知书管理
+    - main [ref=e1103]:
+      - generic [ref=e1178]:
+        - generic [ref=e1179]:
+          - heading "网上报名 · 报价" [level=4] [ref=e1180]
+          - generic [ref=e1183] [cursor=pointer]:
+            - combobox [ref=e1185]
+            - generic "竞价模式：一次性报价" [ref=e1186]
+        - generic [ref=e1187]: 公告详情/报名须知/网上报名
+        - generic [ref=e1188]: 标的：渝中区解放碑临街门面 3 年租赁权（XJZC-2026-0031）
+        - generic [ref=e1189]:
+          - generic [ref=e1190]: 标的名称渝中区解放碑临街门面 3 年租赁权
+          - generic [ref=e1191]: 竞价模式在线公开竞价
+          - generic [ref=e1192]: 报名截止10-23 04:34 ~ 10-30 12:34
+          - generic [ref=e1193]: 报价截止竞价 10-31 04:34 ~ 11-01 12:34
+          - generic [ref=e1194]: 起拍价¥ 60 元/平方米/月
+          - generic [ref=e1195]: 限价有（金额不予展示）
+        - generic [ref=e1196]:
+          - generic [ref=e1198]:
+            - generic [ref=e1199]: 报名信息
+            - generic [ref=e1200]: 联系信息用于报名审核与后续通知
+          - generic [ref=e1201]:
+            - generic [ref=e1202]:
+              - generic [ref=e1203]:
+                - generic [ref=e1204]: "* 联系人"
+                - textbox "请输入联系人姓名" [ref=e1205]
+              - generic [ref=e1206]:
+                - generic [ref=e1207]: "* 联系电话"
+                - textbox "请输入手机号" [ref=e1208]
+              - generic [ref=e1209]:
+                - generic [ref=e1210]: 邮箱
+                - textbox "选填，用于接收通知" [ref=e1211]
+              - generic [ref=e1212]:
+                - generic [ref=e1213]: 报名主体
+                - textbox [ref=e1214]: 重庆宏远实业有限公司（机构）
+            - generic [ref=e1215]:
+              - generic [ref=e1216]: "* 资质附件"
+              - generic [ref=e1217]: 按项目资质要求清单逐项上传（材料项名称由项目配置下发，与文件名无关）；带 必传 标记的材料项缺失将被拒绝提交（REQ-45）；附件支持在线预览，不支持在线编辑。
+              - generic [ref=e1218]:
+                - generic [ref=e1219]: 营业执照（副本）
+                - generic [ref=e1220]: 必传
+                - generic [ref=e1221]: 📄 营业执照（副本）.pdf
+                - generic [ref=e1222]: 1.2 MB
+                - generic [ref=e1223] [cursor=pointer]: 在线预览
+                - button "重新上传" [ref=e1226]
+              - generic [ref=e1227]:
+                - generic [ref=e1228]: 法定代表人身份证明
+                - generic [ref=e1229]: 必传
+                - generic [ref=e1230]: 📄 法定代表人身份证明.pdf
+                - generic [ref=e1231]: 680 KB
+                - generic [ref=e1232] [cursor=pointer]: 在线预览
+                - button "重新上传" [ref=e1235]
+              - generic [ref=e1236]:
+                - generic [ref=e1237]: 近三年审计报告
+                - generic [ref=e1238]: 选传
+                - generic [ref=e1239]: 📄 近三年审计报告.pdf
+                - generic [ref=e1240]: 5.6 MB
+                - generic [ref=e1241] [cursor=pointer]: 在线预览
+                - button "重新上传" [ref=e1244]
+            - generic [ref=e1245]:
+              - generic [ref=e1246]: "* 竞买要求确认"
+              - generic [ref=e1247] [cursor=pointer]:
+                - checkbox "我方已阅读并接受公告、报名须知及竞拍须知全部内容，承诺所提交材料真实有效。" [checked] [ref=e1249]
+                - generic [ref=e1251]: 我方已阅读并接受公告、报名须知及竞拍须知全部内容，承诺所提交材料真实有效。
+        - generic [ref=e1252]:
+          - generic [ref=e1254]:
+            - generic [ref=e1255]: 报价信息
+            - generic [ref=e1256]: 一次性报价：需填写报价金额并上传响应文件
+          - generic [ref=e1258]:
+            - generic [ref=e1259]:
+              - generic [ref=e1260]: "* 报价金额（元/平方米/月）"
+              - textbox "不得低于起始月租金 ¥ 7,230 元/月" [ref=e1329]
+              - generic [ref=e1262]: 报价金额加密存储（REQ-54）；提交后在报价截止前可修改或撤回。
+            - generic [ref=e1263]:
+              - generic [ref=e1264]: 响应文件（选传）
+              - generic [ref=e1265]: 与资质附件分开上传（可多份），本项目未要求必须上传；格式不限，单文件 ≤50MB。
+              - generic [ref=e1266]:
+                - generic [ref=e1267]: 📄 响应文件-盖章件.pdf
+                - generic [ref=e1268]: 3.2 MB
+                - generic [ref=e1269] [cursor=pointer]: 在线预览
+                - generic [ref=e1270] [cursor=pointer]: 移除
+              - button [ref=e1273]:
+                - button "＋ 上传响应文件" [ref=e1274] [cursor=pointer]
+        - generic [ref=e1276]:
+          - generic [ref=e1278]:
+            - generic [ref=e1279]: 保证金信息
+            - generic [ref=e1282] [cursor=pointer]:
+              - combobox [ref=e1284]
+              - generic "保证金方式：转账" [ref=e1285]
+          - generic [ref=e1287]:
+            - generic [ref=e1288]:
+              - generic [ref=e1289]: "* 转账凭证"
+              - button [ref=e1292]:
+                - button "＋ 上传转账凭证" [ref=e1293] [cursor=pointer]
+            - table [ref=e1297]:
+              - rowgroup [ref=e1298]:
+                - row [ref=e1299]:
+                  - 'cell "开户行 : 中国建设银行重庆渝中支行" [ref=e1300]':
+                    - generic [ref=e1301]:
+                      - generic [ref=e1302]: "开户行 :"
+                      - generic [ref=e1303]: 中国建设银行重庆渝中支行
+                  - 'cell "账户名 : 重庆渝小蜂科技有限公司" [ref=e1304]':
+                    - generic [ref=e1305]:
+                      - generic [ref=e1306]: "账户名 :"
+                      - generic [ref=e1307]: 重庆渝小蜂科技有限公司
+                - row [ref=e1330]:
+                  - 'cell "银行账号 : 5000 1234 5678 9000 0000" [ref=e1309]':
+                    - generic [ref=e1310]:
+                      - generic [ref=e1311]: "银行账号 :"
+                      - generic [ref=e1312]: 5000 1234 5678 9000 0000
+                  - 'cell "保证金金额 : ¥ 20,000.00" [ref=e1331]':
+                    - generic [ref=e1314]:
+                      - generic [ref=e1315]: "保证金金额 :"
+                      - generic [ref=e1316]: ¥ 20,000.00
+                - row [ref=e1318]:
+                  - 'cell "缴纳时限 : 报名截止后 2 个工作日内" [ref=e1319]':
+                    - generic [ref=e1320]:
+                      - generic [ref=e1321]: "缴纳时限 :"
+                      - generic [ref=e1322]: 报名截止后 2 个工作日内
+        - generic [ref=e1323]:
+          - generic [ref=e1324]:
+            - button "返 回" [ref=e1325] [cursor=pointer]
+            - button "提交报名" [disabled] [ref=e1327]
+          - generic [ref=e1332]: 报名已截止，不可提交

@@ -1,0 +1,19 @@
+{
+  "name": "asset-lease-prototype-v4",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @prototype/app dev",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm --filter @prototype/app build",
+    "verify": "pnpm typecheck && pnpm build"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.3",
+    "typescript": "5.9.3"
+  }
+}

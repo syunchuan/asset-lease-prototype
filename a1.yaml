@@ -1,0 +1,386 @@
+- generic [ref=e331]:
+  - generic [ref=e332]:
+    - generic [ref=e333]:
+      - generic [ref=e334]: 租
+      - text: 资产租售管理端
+    - generic [ref=e335]: 我的工作台 / 竞买方工作台 · 可参与标的
+    - generic [ref=e336]:
+      - generic [ref=e337]: 门户首页
+      - generic [ref=e339] [cursor=pointer]:
+        - generic [ref=e340]: 张
+        - generic [ref=e343]: 张*敏（执行方（采购人））
+  - generic [ref=e345]:
+    - complementary [ref=e346]:
+      - navigation [ref=e348]:
+        - generic [ref=e349]:
+          - generic [ref=e350]: 发起
+          - generic [ref=e351] [cursor=pointer]: 发起资产租售
+        - generic [ref=e352]:
+          - generic [ref=e353]: 标的
+          - generic [ref=e354] [cursor=pointer]: 我的租售标的
+          - generic [ref=e355] [cursor=pointer]: 中标通知书管理
+    - main [ref=e356]:
+      - generic [ref=e357]:
+        - generic [ref=e358]:
+          - heading "可参与标的" [level=4] [ref=e359]
+          - button "切换为个人用户（PERSON）" [ref=e361] [cursor=pointer]
+        - generic [ref=e363]: 仅返回已发布需求公告、报名或报价时间窗未结束、且你尚未完成参与动作的标的
+        - generic [ref=e364]:
+          - generic [ref=e365]:
+            - generic [ref=e366]: 标的编号
+            - textbox "如 XJZC-2026" [ref=e367]
+          - generic [ref=e368]:
+            - generic [ref=e369]: 标的名称
+            - textbox "如 沿街商铺" [ref=e370]
+          - generic [ref=e371]:
+            - generic [ref=e372]: 标的所在地
+            - textbox "省 / 市 / 区（选到任意级均可）" [ref=e373]
+          - generic [ref=e374]:
+            - generic [ref=e375]: 竞价模式
+            - generic [ref=e377] [cursor=pointer]:
+              - combobox [ref=e379]
+              - generic "全部" [ref=e380]
+          - generic [ref=e381]:
+            - generic [ref=e382]: 流转方式
+            - generic [ref=e384] [cursor=pointer]:
+              - combobox [ref=e386]
+              - generic "全部" [ref=e387]
+          - generic [ref=e388]:
+            - generic [ref=e389]: 公告发布时间
+            - textbox "2026-10-01 至 2026-10-31" [ref=e390]
+          - generic [ref=e391]:
+            - button "重 置" [ref=e392] [cursor=pointer]
+            - button "查 询" [ref=e394] [cursor=pointer]
+        - generic [ref=e396]:
+          - generic [ref=e397]:
+            - text: 共找到 20 个可参与标的
+            - generic [ref=e398]: （其中 0 个报名即将截止）
+          - generic [ref=e399]:
+            - generic [ref=e400]: 自动刷新中 · 上次刷新 2 秒前
+            - button "刷 新" [ref=e402] [cursor=pointer]
+        - generic [ref=e404]:
+          - table [ref=e411]:
+            - rowgroup [ref=e422]:
+              - row [ref=e423]:
+                - columnheader "标的名称" [ref=e424]
+                - columnheader "标的编号" [ref=e425]
+                - columnheader "流转方式" [ref=e426]
+                - columnheader "竞价模式" [ref=e427]
+                - columnheader "标的所在地" [ref=e428]
+                - columnheader "报名起止时间" [ref=e429]
+                - columnheader "报价起止时间" [ref=e430]
+                - columnheader "限价" [ref=e431]
+                - columnheader "操作" [ref=e432]
+            - rowgroup [ref=e433]:
+              - row [ref=e434]:
+                - cell "大渡口区建桥产业园闲置厂房整体处置" [ref=e435]
+                - cell "XJZC-2026-0041" [ref=e436]
+                - cell "资产处置" [ref=e437]
+                - cell "在线公开竞价" [ref=e439]
+                - cell "大渡口区 / 重庆市" [ref=e441]
+                - cell [ref=e442]:
+                  - generic [ref=e443]: 11-14 04:3411-21 12:34
+                - cell [ref=e444]:
+                  - generic [ref=e445]: 11-23 04:3411-23 05:34
+                - cell "有" [ref=e446]
+                - cell "查看详情 报名未开始" [ref=e447]:
+                  - generic [ref=e448]:
+                    - generic [ref=e449] [cursor=pointer]: 查看详情
+                    - generic [ref=e450]: 报名未开始
+              - row [ref=e451]:
+                - cell "巴南区鱼洞街道老旧办公楼处置" [ref=e452]
+                - cell "XJZC-2026-0042" [ref=e453]
+                - cell "资产处置" [ref=e454]
+                - cell "在线公开竞价" [ref=e456]
+                - cell "巴南区 / 重庆市" [ref=e458]
+                - cell [ref=e459]:
+                  - generic [ref=e460]: 11-14 04:3411-21 12:34
+                - cell [ref=e461]:
+                  - generic [ref=e462]: 11-23 04:3411-23 05:34
+                - cell "有" [ref=e463]
+                - cell "查看详情 报名未开始" [ref=e464]:
+                  - generic [ref=e465]:
+                    - generic [ref=e466] [cursor=pointer]: 查看详情
+                    - generic [ref=e467]: 报名未开始
+              - row [ref=e468]:
+                - cell "九龙坡区杨家坪仓储用房处置" [ref=e469]
+                - cell "XJZC-2026-0044" [ref=e470]
+                - cell "资产处置" [ref=e471]
+                - cell "在线公开竞价" [ref=e473]
+                - cell "九龙坡区 / 重庆市" [ref=e475]
+                - cell [ref=e476]:
+                  - generic [ref=e477]: 11-14 04:3411-21 12:34
+                - cell [ref=e478]:
+                  - generic [ref=e479]: 11-23 04:3411-23 05:34
+                - cell "有" [ref=e480]
+                - cell "查看详情 报名未开始" [ref=e481]:
+                  - generic [ref=e482]:
+                    - generic [ref=e483] [cursor=pointer]: 查看详情
+                    - generic [ref=e484]: 报名未开始
+              - row [ref=e485]:
+                - cell "沙坪坝区磁器口配套用房整体处置" [ref=e486]
+                - cell "XJZC-2026-0043" [ref=e487]
+                - cell "资产处置" [ref=e488]
+                - cell "在线公开竞价" [ref=e490]
+                - cell "沙坪坝区 / 重庆市" [ref=e492]
+                - cell [ref=e493]:
+                  - generic [ref=e494]: 11-14 04:3411-21 12:34
+                - cell [ref=e495]:
+                  - generic [ref=e496]: 11-23 04:3411-23 05:34
+                - cell "无" [ref=e497]
+                - cell "查看详情 报名未开始" [ref=e498]:
+                  - generic [ref=e499]:
+                    - generic [ref=e500] [cursor=pointer]: 查看详情
+                    - generic [ref=e501]: 报名未开始
+              - row [ref=e502]:
+                - cell "渝北区回兴街道闲置设备资产包处置" [ref=e503]
+                - cell "XJZC-2026-0045" [ref=e504]
+                - cell "资产处置" [ref=e505]
+                - cell "在线公开竞价" [ref=e507]
+                - cell "渝北区 / 重庆市" [ref=e509]
+                - cell [ref=e510]:
+                  - generic [ref=e511]: 11-14 04:3411-21 12:34
+                - cell [ref=e512]:
+                  - generic [ref=e513]: 11-23 04:3411-23 05:34
+                - cell "有" [ref=e514]
+                - cell "查看详情 报名未开始" [ref=e515]:
+                  - generic [ref=e516]:
+                    - generic [ref=e517] [cursor=pointer]: 查看详情
+                    - generic [ref=e518]: 报名未开始
+              - row [ref=e519]:
+                - cell "江北区港城园区报废运输车辆处置" [ref=e520]
+                - cell "XJZC-2026-0046" [ref=e521]
+                - cell "资产处置" [ref=e522]
+                - cell "在线公开竞价" [ref=e524]
+                - cell "江北区 / 重庆市" [ref=e526]
+                - cell [ref=e527]:
+                  - generic [ref=e528]: 11-14 04:3411-21 12:34
+                - cell [ref=e529]:
+                  - generic [ref=e530]: 11-23 04:3411-23 05:34
+                - cell "无" [ref=e531]
+                - cell "查看详情 报名未开始" [ref=e532]:
+                  - generic [ref=e533]:
+                    - generic [ref=e534] [cursor=pointer]: 查看详情
+                    - generic [ref=e535]: 报名未开始
+              - row [ref=e536]:
+                - cell "南岸区茶园新区电子设备及配件处置" [ref=e537]
+                - cell "XJZC-2026-0047" [ref=e538]
+                - cell "资产处置" [ref=e539]
+                - cell "在线公开竞价" [ref=e541]
+                - cell "南岸区 / 重庆市" [ref=e543]
+                - cell [ref=e544]:
+                  - generic [ref=e545]: 11-14 04:3411-21 12:34
+                - cell [ref=e546]:
+                  - generic [ref=e547]: 11-23 04:3411-23 05:34
+                - cell "无" [ref=e548]
+                - cell "查看详情 报名未开始" [ref=e549]:
+                  - generic [ref=e550]:
+                    - generic [ref=e551] [cursor=pointer]: 查看详情
+                    - generic [ref=e552]: 报名未开始
+              - row [ref=e553]:
+                - cell "渝中区机关事务管理局办公家具一批处置" [ref=e554]
+                - cell "XJZC-2026-0048" [ref=e555]
+                - cell "资产处置" [ref=e556]
+                - cell "在线公开竞价" [ref=e558]
+                - cell "渝中区 / 重庆市" [ref=e560]
+                - cell [ref=e561]:
+                  - generic [ref=e562]: 11-14 04:3411-21 12:34
+                - cell [ref=e563]:
+                  - generic [ref=e564]: 11-23 04:3411-23 05:34
+                - cell "无" [ref=e565]
+                - cell "查看详情 报名未开始" [ref=e566]:
+                  - generic [ref=e567]:
+                    - generic [ref=e568] [cursor=pointer]: 查看详情
+                    - generic [ref=e569]: 报名未开始
+              - row [ref=e570]:
+                - cell "南岸区南坪商圈临街商铺整体处置" [ref=e571]
+                - cell "XJZC-2026-0049" [ref=e572]
+                - cell "资产处置" [ref=e573]
+                - cell "在线公开竞价" [ref=e575]
+                - cell "南岸区 / 重庆市" [ref=e577]
+                - cell [ref=e578]:
+                  - generic [ref=e579]: 11-14 04:3411-21 12:34
+                - cell [ref=e580]:
+                  - generic [ref=e581]: 11-23 04:3411-23 05:34
+                - cell "无" [ref=e582]
+                - cell "查看详情 报名未开始" [ref=e583]:
+                  - generic [ref=e584]:
+                    - generic [ref=e585] [cursor=pointer]: 查看详情
+                    - generic [ref=e586]: 报名未开始
+              - row [ref=e587]:
+                - cell "北碚区歇马街道闲置厂房整体处置" [ref=e588]
+                - cell "XJZC-2026-0052" [ref=e589]
+                - cell "资产处置" [ref=e590]
+                - cell "在线公开竞价" [ref=e592]
+                - cell "北碚区 / 重庆市" [ref=e594]
+                - cell [ref=e595]:
+                  - generic [ref=e596]: 11-14 04:3411-21 12:34
+                - cell [ref=e597]:
+                  - generic [ref=e598]: 11-23 04:3411-23 05:34
+                - cell "无" [ref=e599]
+                - cell "查看详情 报名未开始" [ref=e600]:
+                  - generic [ref=e601]:
+                    - generic [ref=e602] [cursor=pointer]: 查看详情
+                    - generic [ref=e603]: 报名未开始
+              - row [ref=e604]:
+                - cell "江北区观音桥商圈临街商铺 3 年租赁权" [ref=e605]
+                - cell "XJZC-2026-0034" [ref=e606]
+                - cell "资产租赁" [ref=e607]
+                - cell "在线公开竞价" [ref=e609]
+                - cell "江北区 / 重庆市" [ref=e611]
+                - cell [ref=e612]:
+                  - generic [ref=e613]: 10-31 04:3411-16 12:34
+                - cell [ref=e614]:
+                  - generic [ref=e615]: 11-18 04:3411-18 05:34
+                - cell "无" [ref=e616]
+                - cell "查看详情 | 报名" [ref=e617]:
+                  - generic [ref=e618]:
+                    - generic [ref=e619] [cursor=pointer]: 查看详情
+                    - generic [ref=e620]: "|"
+                    - generic [ref=e621] [cursor=pointer]: 报名
+              - row [ref=e622]:
+                - cell "渝北区龙溪街道商业用房 5 年租赁权" [ref=e623]
+                - cell "XJZC-2026-0036" [ref=e624]
+                - cell "资产租赁" [ref=e625]
+                - cell "在线公开竞价" [ref=e627]
+                - cell "渝北区 / 重庆市" [ref=e629]
+                - cell [ref=e630]:
+                  - generic [ref=e631]: 11-01 04:3411-09 12:34
+                - cell [ref=e632]:
+                  - generic [ref=e633]: 11-11 04:3411-17 12:34
+                - cell "无" [ref=e634]
+                - cell "查看详情 | 参与竞价" [ref=e635]:
+                  - generic [ref=e636]:
+                    - generic [ref=e637] [cursor=pointer]: 查看详情
+                    - generic [ref=e638]: "|"
+                    - generic [ref=e639] [cursor=pointer]: 参与竞价
+              - row [ref=e640]:
+                - cell "渝北区花卉园临街铺面 3 年租赁权" [ref=e641]
+                - cell "XJZC-2026-0037" [ref=e642]
+                - cell "资产租赁" [ref=e643]
+                - cell "在线公开竞价" [ref=e645]
+                - cell "渝北区 / 重庆市" [ref=e647]
+                - cell [ref=e648]:
+                  - generic [ref=e649]: 11-01 04:3411-09 12:34
+                - cell [ref=e650]:
+                  - generic [ref=e651]: 11-11 04:3411-17 12:34
+                - cell "无" [ref=e652]
+                - cell "查看详情 | 参与竞价" [ref=e653]:
+                  - generic [ref=e654]:
+                    - generic [ref=e655] [cursor=pointer]: 查看详情
+                    - generic [ref=e656]: "|"
+                    - generic [ref=e657] [cursor=pointer]: 参与竞价
+              - row [ref=e658]:
+                - cell "渝北区冉家坝办公用房 3 年租赁权" [ref=e659]
+                - cell "XJZC-2026-0038" [ref=e660]
+                - cell "资产租赁" [ref=e661]
+                - cell "在线公开竞价" [ref=e663]
+                - cell "渝北区 / 重庆市" [ref=e665]
+                - cell [ref=e666]:
+                  - generic [ref=e667]: 11-01 04:3411-09 12:34
+                - cell [ref=e668]:
+                  - generic [ref=e669]: 11-11 04:3411-17 12:34
+                - cell "无" [ref=e670]
+                - cell "查看详情 | 参与竞价" [ref=e671]:
+                  - generic [ref=e672]:
+                    - generic [ref=e673] [cursor=pointer]: 查看详情
+                    - generic [ref=e674]: "|"
+                    - generic [ref=e675] [cursor=pointer]: 参与竞价
+              - row [ref=e676]:
+                - cell "渝北区回兴街道仓储用房 2 年租赁权" [ref=e677]
+                - cell "XJZC-2026-0039" [ref=e678]
+                - cell "资产租赁" [ref=e679]
+                - cell "在线公开竞价" [ref=e681]
+                - cell "渝北区 / 重庆市" [ref=e683]
+                - cell [ref=e684]:
+                  - generic [ref=e685]: 11-01 04:3411-09 12:34
+                - cell [ref=e686]:
+                  - generic [ref=e687]: 11-11 04:3411-17 12:34
+                - cell "无" [ref=e688]
+                - cell "查看详情 | 参与竞价" [ref=e689]:
+                  - generic [ref=e690]:
+                    - generic [ref=e691] [cursor=pointer]: 查看详情
+                    - generic [ref=e692]: "|"
+                    - generic [ref=e693] [cursor=pointer]: 参与竞价
+              - row [ref=e694]:
+                - cell "江北区智能仓储中心 A 库 3 年租赁权" [ref=e695]
+                - cell "XJZC-2026-0058" [ref=e696]
+                - cell "资产租赁" [ref=e697]
+                - cell "综合评分" [ref=e699]
+                - cell "江北区 / 重庆市" [ref=e701]
+                - cell "—" [ref=e702]
+                - cell [ref=e703]:
+                  - generic [ref=e704]: 11-16 04:3411-23 12:34
+                - cell "无" [ref=e705]
+                - cell "查看详情 报价未开始" [ref=e706]:
+                  - generic [ref=e707]:
+                    - generic [ref=e708] [cursor=pointer]: 查看详情
+                    - generic [ref=e709]: 报价未开始
+              - row [ref=e710]:
+                - cell "江北区智能仓储中心 B 库 3 年租赁权" [ref=e711]
+                - cell "XJZC-2026-0063" [ref=e712]
+                - cell "资产租赁" [ref=e713]
+                - cell "综合评分" [ref=e715]
+                - cell "江北区 / 重庆市" [ref=e717]
+                - cell "—" [ref=e718]
+                - cell [ref=e719]:
+                  - generic [ref=e720]: 11-16 04:3411-23 12:34
+                - cell "无" [ref=e721]
+                - cell "查看详情 报价未开始" [ref=e722]:
+                  - generic [ref=e723]:
+                    - generic [ref=e724] [cursor=pointer]: 查看详情
+                    - generic [ref=e725]: 报价未开始
+              - row [ref=e726]:
+                - cell "九龙坡区谢家湾地面停车场 3 年租赁权" [ref=e727]
+                - cell "XJZC-2026-0059" [ref=e728]
+                - cell "资产租赁" [ref=e729]
+                - cell "一次性报价" [ref=e731]
+                - cell "九龙坡区 / 重庆市" [ref=e733]
+                - cell "—" [ref=e734]
+                - cell [ref=e735]:
+                  - generic [ref=e736]: 11-16 04:3411-23 12:34
+                - cell "无" [ref=e737]
+                - cell "查看详情 报价未开始" [ref=e738]:
+                  - generic [ref=e739]:
+                    - generic [ref=e740] [cursor=pointer]: 查看详情
+                    - generic [ref=e741]: 报价未开始
+              - row [ref=e742]:
+                - cell "南岸区花园路社区配套用房 A 栋 3 年租赁权" [ref=e743]
+                - cell "XJZC-2026-0060" [ref=e744]
+                - cell "资产租赁" [ref=e745]
+                - cell "一次性报价" [ref=e747]
+                - cell "南岸区 / 重庆市" [ref=e749]
+                - cell "—" [ref=e750]
+                - cell [ref=e751]:
+                  - generic [ref=e752]: 11-09 04:3411-22 12:34
+                - cell "无" [ref=e753]
+                - cell "查看详情 | 报价" [ref=e754]:
+                  - generic [ref=e755]:
+                    - generic [ref=e756] [cursor=pointer]: 查看详情
+                    - generic [ref=e757]: "|"
+                    - generic [ref=e758] [cursor=pointer]: 报价
+              - row [ref=e759]:
+                - cell "南岸区花园路社区配套用房 B 栋 3 年租赁权" [ref=e760]
+                - cell "XJZC-2026-0064" [ref=e761]
+                - cell "资产租赁" [ref=e762]
+                - cell "一次性报价" [ref=e764]
+                - cell "南岸区 / 重庆市" [ref=e766]
+                - cell "—" [ref=e767]
+                - cell [ref=e768]:
+                  - generic [ref=e769]: 11-09 04:3411-22 12:34
+                - cell "无" [ref=e770]
+                - cell "查看详情 | 报价" [ref=e771]:
+                  - generic [ref=e772]:
+                    - generic [ref=e773] [cursor=pointer]: 查看详情
+                    - generic [ref=e774]: "|"
+                    - generic [ref=e775] [cursor=pointer]: 报价
+          - list [ref=e777]:
+            - listitem [ref=e778]: 共 20 条 · 每页 10 条
+            - listitem "上一页" [ref=e779]:
+              - button [disabled] [ref=e780]:
+                - img "left" [ref=e781]
+            - listitem "1" [ref=e784] [cursor=pointer]
+            - listitem "2" [ref=e786] [cursor=pointer]
+            - listitem "下一页" [ref=e788] [cursor=pointer]:
+              - button [ref=e789]:
+                - img "right" [ref=e790]

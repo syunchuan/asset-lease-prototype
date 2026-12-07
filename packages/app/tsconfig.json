@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "paths": {
+      "@prototype/common": ["../common/src/index.ts"],
+      "@prototype/components": ["../components/src/index.tsx"]
+    }
+  },
+  "include": ["src", "rsbuild.config.ts"]
+}

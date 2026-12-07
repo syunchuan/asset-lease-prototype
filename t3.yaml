@@ -1,0 +1,196 @@
+- generic [ref=e852]:
+  - generic [ref=e854]:
+    - generic [ref=e855] [cursor=pointer]: ← 返回行采家首页
+    - generic [ref=e856]:
+      - generic [ref=e857]: 登录 / 注册
+      - generic [ref=e858]: "|"
+      - generic [ref=e859]: 我的中心
+      - generic [ref=e860]: "|"
+      - generic [ref=e861]: 帮助中心
+  - generic [ref=e862]:
+    - generic [ref=e863]:
+      - generic [ref=e864]: 租
+      - generic [ref=e865]:
+        - generic [ref=e866]: 资产租售
+        - generic [ref=e867]: 行采家 · gec123.com
+    - generic [ref=e870]:
+      - textbox "搜索标的名称 / 标的编号" [ref=e871]
+      - button "搜 索" [ref=e873] [cursor=pointer]
+    - button "发布公告" [ref=e875] [cursor=pointer]
+  - generic [ref=e878]:
+    - generic [ref=e879] [cursor=pointer]: 首页
+    - generic [ref=e880] [cursor=pointer]: 全部标的
+    - generic [ref=e881] [cursor=pointer]: 操作手册
+    - generic [ref=e882] [cursor=pointer]: 平台动态
+    - generic [ref=e883] [cursor=pointer]: 平台介绍
+    - generic [ref=e884] [cursor=pointer]: 平台规则
+  - generic [ref=e886]:
+    - generic [ref=e887]:
+      - generic [ref=e888]: 首页
+      - generic [ref=e889]: /全部标的
+      - generic [ref=e890]: /江北区智能仓储中心 A 库 3 年租赁权
+    - generic [ref=e891]:
+      - generic [ref=e892]:
+        - heading "江北区智能仓储中心 A 库 3 年租赁权" [level=1] [ref=e893]
+        - generic [ref=e894]:
+          - generic [ref=e895]: 发布单位：重庆市渝中区机关事务管理局
+          - generic [ref=e896]: 分组编号：—
+          - generic [ref=e897]: 联系方式：王老师 023-6388 1234
+      - generic [ref=e898]:
+        - generic "上一个标的" [ref=e899] [cursor=pointer]: ‹
+        - generic [ref=e900]:
+          - generic "切换到：江北区智能仓储中心 A 库 3 年租赁权" [ref=e901] [cursor=pointer]: 智能仓储 A 库
+          - generic "切换到：江北区智能仓储中心 B 库 3 年租赁权" [ref=e902] [cursor=pointer]: 智能仓储 B 库
+        - generic "下一个标的" [ref=e903] [cursor=pointer]: ›
+    - generic [ref=e904]:
+      - generic [ref=e905]:
+        - heading "江北区智能仓储中心 A 库 3 年租赁权" [level=2] [ref=e906]
+        - generic [ref=e907]:
+          - generic [ref=e908]: 标的图片占位
+          - generic [ref=e909]: 多图 · 点击放大预览
+        - generic [ref=e910]:
+          - generic [ref=e911] [cursor=pointer]
+          - generic [ref=e912] [cursor=pointer]
+          - generic [ref=e913] [cursor=pointer]
+          - generic [ref=e914] [cursor=pointer]
+          - generic [ref=e915] [cursor=pointer]
+      - generic [ref=e916]:
+        - generic [ref=e917]:
+          - generic [ref=e918]: 即将开始
+          - generic [ref=e919]: 综合评分
+          - generic [ref=e920]: 资产租赁
+          - generic [ref=e921]: 启用评审
+        - generic [ref=e922]:
+          - generic [ref=e923]:
+            - generic [ref=e924]: 距报价截止
+            - generic [ref=e925]: 10 天 16 时 57 分 20 秒
+            - generic [ref=e926]: 后截止报价
+          - generic [ref=e927]: 报价区间：2026-11-16 04:34 ～ 2026-11-23 12:34
+        - generic [ref=e929]:
+          - generic [ref=e930]:
+            - generic [ref=e931]: 起始价格
+            - generic [ref=e932]:
+              - text: ¥ 30
+              - generic [ref=e933]: 元/平方米/月
+            - generic [ref=e934]: 月租金起始 ¥ 96,000 元/月 · 年租金起始 ¥ 1,152,000 元/年
+          - generic [ref=e935]:
+            - generic [ref=e936]: 保证金
+            - generic [ref=e937]: ¥ 40,000
+        - generic [ref=e938]:
+          - generic [ref=e939]:
+            - generic [ref=e940]: 标的编号
+            - text: XJZC-2026-0058
+          - generic [ref=e941]:
+            - generic [ref=e942]: 流转方式
+            - text: 资产租赁
+          - generic [ref=e943]:
+            - generic [ref=e944]: 竞价模式
+            - text: 综合评分
+          - generic [ref=e945]:
+            - generic [ref=e946]: 评审环节
+            - text: 启用评审
+          - generic [ref=e947]:
+            - generic [ref=e948]: 报价时间
+            - text: 2026-11-16 04:34 ～ 2026-11-23 12:34
+          - generic [ref=e949]:
+            - generic [ref=e950]: 面积
+            - text: 3200 ㎡
+          - generic [ref=e951]:
+            - generic [ref=e952]: 所在地
+            - text: 重庆市 江北区 港城工业园区 港城南路 18 号
+          - generic [ref=e953]:
+            - generic [ref=e954]: 免租期
+            - text: 无
+          - generic [ref=e955]:
+            - generic [ref=e956]: 租赁计价方式
+            - text: 按每平米每月计费（租金单价 ¥ 30/㎡，月租金 ¥ 96,000）
+          - generic [ref=e957]:
+            - generic [ref=e958]: 原承租人优先权
+            - text: 无
+        - button "报价未开始" [disabled] [ref=e960]
+    - generic [ref=e961]:
+      - generic [ref=e962]:
+        - generic [ref=e963] [cursor=pointer]: 公告信息
+        - generic [ref=e964] [cursor=pointer]: 竞买须知
+        - generic [ref=e965] [cursor=pointer]: 标的介绍
+        - generic [ref=e966] [cursor=pointer]: 操作手册
+      - generic [ref=e967]:
+        - generic [ref=e968]:
+          - generic [ref=e969]:
+            - text: 公告
+            - generic [ref=e970]: —
+            - generic [ref=e971]:
+              - generic [ref=e972]: 发布单位：重庆市渝中区机关事务管理局
+              - generic [ref=e973]: 发布时间：2026-10-19 04:34
+            - generic [ref=e974] [cursor=pointer]: 查看完整公告 ›
+          - generic [ref=e976]:
+            - paragraph [ref=e977]:
+              - text: 受
+              - strong [ref=e978]: 重庆市渝中区机关事务管理局
+              - text: 委托，本平台对以下标的组织公开招租，现将有关事项公告如下：
+            - heading "一、标的基本情况" [level=2] [ref=e979]
+            - paragraph [ref=e980]: 标的编号：XJZC-2026-0058
+            - paragraph [ref=e981]: 标的名称：江北区智能仓储中心 A 库 3 年租赁权
+            - paragraph [ref=e982]: 流转方式：资产租赁
+            - paragraph [ref=e983]: 资产类别：厂房/仓库
+            - paragraph [ref=e984]: 面积：3200 ㎡
+            - paragraph [ref=e985]: 所在地区：重庆市 江北区 港城工业园区 港城南路 18 号
+            - paragraph [ref=e986]: 计价方式：按每平米每月计费（租金单价 ¥ 30/㎡，月租金 ¥ 96,000）
+            - paragraph [ref=e987]: 最低限价：¥ 30 元/平方米/月
+            - paragraph [ref=e988]: 成交方式：综合得分最高
+            - paragraph [ref=e989]: 竞价方式：综合评分
+            - paragraph [ref=e990]: 保证金金额：¥ 40,000
+            - paragraph
+            - paragraph [ref=e991]: 江北区智能仓储中心 A 库 3 年租赁权，公开招租，现状交付，具体以标的现状为准。
+            - paragraph
+            - paragraph [ref=e992]: 标的以现状交付，竞买人应自行实地踏勘，充分了解标的现状、权属及瑕疵情况。
+            - heading "二、竞买人资格条件" [level=2] [ref=e993]
+            - list [ref=e994]:
+              - listitem [ref=e995]: 依法注册并有效存续的企业法人、其他组织，或具有完全民事行为能力的自然人；
+              - listitem [ref=e996]: 具有良好的商业信誉和健全的财务状况，近三年无重大违法违规记录；
+              - listitem [ref=e997]: 未被列入失信被执行人名单及经营异常名录；
+              - listitem [ref=e998]: 法律、行政法规及本标的公告文件规定的其他条件。
+              - listitem [ref=e999]: 营业执照副本（三证合一）
+              - listitem [ref=e1000]: 法定代表人身份证明
+              - listitem [ref=e1001]: 无不良信用记录承诺函
+            - paragraph [ref=e1002]: 参加本标的竞买的竞买方须在本平台注册并成为有效用户（仅企业用户）。
+            - heading "三、报名与保证金" [level=2] [ref=e1003]
+            - paragraph [ref=e1004]: 报价时间：2026-11-16 04:34 ～ 2026-11-23 12:34
+            - paragraph [ref=e1005]: 意向竞买人须在报价时间内完成注册、实名认证并提交报价。
+            - paragraph [ref=e1006]: 本标的投标保证金已全面启用电子保函服务，竞买方须在线申请保函后方可参与在线报价。
+            - paragraph [ref=e1007]: 未竞得者保证金于结果公示后 5 个工作日内无息原路退还。
+            - heading "四、响应文件要求" [level=2] [ref=e1008]
+            - paragraph [ref=e1009]: 文件必须上传：是
+            - paragraph [ref=e1010]: 文件上传说明：—
+            - heading "五、联系方式" [level=2] [ref=e1011]
+            - paragraph [ref=e1012]: 发布单位：重庆市渝中区机关事务管理局执行方：重庆市渝中区公共资源交易中心联系人与联系方式：王老师 023-6388 1234
+            - heading "六、其他事项" [level=2] [ref=e1013]
+            - list [ref=e1014]:
+              - listitem [ref=e1015]: 本标的不组织集中踏勘，竞买人可自行与联系人预约查看标的；
+              - listitem [ref=e1016]: 平台及发布单位对标的不承担瑕疵担保责任，竞买人一经报价即视为认可标的现状；
+              - listitem [ref=e1017]: 成交后竞得人应按平台通知及时办理成交确认与费用结算手续；
+              - listitem [ref=e1018]: 本公告未尽事宜，以平台公布的竞买须知及相关文件为准。
+            - paragraph [ref=e1019]: 特此公告。
+          - generic [ref=e1020]:
+            - generic [ref=e1021]:
+              - generic [ref=e1022]: 国有资产租赁合同（模板）.pdf
+              - generic [ref=e1023]: 286 KB
+              - generic [ref=e1024] [cursor=pointer]: 下载
+            - generic [ref=e1025]:
+              - generic [ref=e1026]: 资产权属证明扫描件.pdf
+              - generic [ref=e1027]: 1.4 MB
+              - generic [ref=e1028] [cursor=pointer]: 下载
+        - heading "相关公告" [level=3] [ref=e1029]
+        - generic [ref=e1030] [cursor=pointer]:
+          - generic [ref=e1031]: 租售公告
+          - generic [ref=e1032]: 江北区智能仓储中心 A 库 3 年租赁权
+          - generic [ref=e1033]: 2026-11-10
+    - generic [ref=e1034] [cursor=pointer]: 客服
+  - generic [ref=e1036]:
+    - generic [ref=e1037]: 服务支持 电话：023-88918311（工作日） 023-88918312（节假日）
+    - generic [ref=e1038]: 建设运营：重庆渝小蜂科技有限公司 | 运营服务：行采家科技（重庆）有限公司
+  - generic [ref=e1041]:
+    - generic [ref=e1042]: 渝公网安备 50010302000466号
+    - generic [ref=e1043]: 备案号：渝ICP备2026003347号-2
+    - generic [ref=e1044]: 增值电信业务经营许可证：渝B2-20160069
+    - generic [ref=e1045]: copyright © 2018 - 2028 行采家 gec123.com 版权所有

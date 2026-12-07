@@ -1,0 +1,182 @@
+/* 风格收敛（C-88 同轮）：全站主色统一 #1677ff。
+   antd 默认主色 #1890ff 通过此处覆盖，避免逐页硬编码两套蓝。 */
+
+/* 按钮 */
+.ant-btn-primary {
+  background: #1677ff;
+  border-color: #1677ff;
+}
+.ant-btn-primary:hover,
+.ant-btn-primary:focus {
+  background: #4096ff;
+  border-color: #4096ff;
+}
+.ant-btn-primary:active {
+  background: #0958d9;
+  border-color: #0958d9;
+}
+.ant-btn-link,
+a.ant-btn-link {
+  color: #1677ff;
+}
+.ant-btn-link:hover {
+  color: #4096ff;
+}
+
+/* Tabs */
+.ant-tabs-tab-active,
+.ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn,
+.ant-tabs-tab.ant-tabs-tab-active {
+  color: #1677ff;
+}
+.ant-tabs-ink-bar {
+  background: #1677ff;
+}
+
+/* Checkbox / Radio / Switch */
+.ant-checkbox-checked .ant-checkbox-inner,
+.ant-checkbox-checked::after {
+  border-color: #1677ff;
+}
+/* 选中底色需与主色一致（antd 默认 #1890ff） */
+.ant-checkbox-checked .ant-checkbox-inner {
+  background-color: #1677ff;
+}
+.ant-checkbox-wrapper:hover .ant-checkbox-inner,
+.ant-checkbox:hover .ant-checkbox-inner {
+  border-color: #4096ff;
+}
+/* 对勾必须为白色：覆盖成主色会与选中底色同色而不可见 */
+.ant-checkbox-checked .ant-checkbox-inner::after {
+  border-color: #fff;
+}
+.ant-radio-checked .ant-radio-inner,
+.ant-radio-wrapper:hover .ant-radio-inner {
+  border-color: #1677ff;
+}
+.ant-radio-checked .ant-radio-inner::after {
+  background-color: #1677ff;
+}
+.ant-switch-checked {
+  background: #1677ff;
+}
+
+/* 分页 */
+.ant-pagination-item-active,
+.ant-pagination-item-active a {
+  color: #1677ff;
+  border-color: #1677ff;
+}
+.ant-pagination-item-active:focus a,
+.ant-pagination-item-active:hover a {
+  color: #4096ff;
+}
+
+/* 输入 / 选择 */
+.ant-input:hover,
+.ant-input-number:hover,
+.ant-select-selection:hover,
+.ant-select:not(.ant-select-disabled):hover .ant-select-selection {
+  border-color: #4096ff;
+}
+.ant-input:focus,
+.ant-input-focused,
+.ant-input-number-focused,
+.ant-select-focused:not(.ant-select-disabled).ant-select:not(.ant-select-customize-input) .ant-select-selector,
+.ant-select-focused .ant-select-selection {
+  border-color: #1677ff;
+  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.12);
+}
+
+/* Steps */
+.ant-steps-item-process .ant-steps-item-icon {
+  border-color: #1677ff;
+  background: #1677ff;
+}
+
+/* Timeline / Dropdown */
+.ant-timeline-item-head-blue {
+  background: #1677ff;
+}
+.ant-dropdown-menu-item-selected {
+  color: #1677ff !important;
+  background: #f0f5ff !important;
+}
+
+/* =========================================================
+   圆角统一（对齐 v2 radius-md = 4px）：按钮 / 文本框 / 下拉 / 数字输入
+   说明：antd v4 默认即 4px，此处为全局兜底，防止组件升级或个别页面
+   覆写导致圆角漂移；组合按钮（如搜索框后置按钮）由 antd 自身的
+   分组规则接管，此处不做破坏性覆写。
+   ========================================================= */
+.ant-btn {
+  border-radius: 4px;
+}
+.ant-input,
+.ant-input-number,
+.ant-input-affix-wrapper,
+textarea.ant-input {
+  border-radius: 4px;
+}
+.ant-select:not(.ant-select-customize-input) .ant-select-selector {
+  border-radius: 4px;
+}
+
+/* =========================================================
+   浅色柔和按钮（btn-soft / btn-soft-danger，2026-11-20 表单页统一）
+   静态＝无边框浅色填充（次操作浅蓝、危险浅红），hover / active
+   逐级加深给出反馈，禁用回退 antd 标准灰。
+   ========================================================= */
+.ant-btn.btn-soft {
+  background: #e6f4ff;
+  border-color: #e6f4ff;
+  color: #1677ff;
+}
+.ant-btn.btn-soft:hover,
+.ant-btn.btn-soft:focus {
+  background: #bae0ff;
+  border-color: #bae0ff;
+  color: #0958d9;
+}
+.ant-btn.btn-soft:active {
+  background: #91caff;
+  border-color: #91caff;
+  color: #0958d9;
+}
+.ant-btn.btn-soft[disabled],
+.ant-btn.btn-soft[disabled]:hover {
+  background: #f5f5f5;
+  border-color: #d9d9d9;
+  color: rgba(0, 0, 0, 0.25);
+}
+/* 浅红底白字（危险实心，如「删除当前标的」） */
+.ant-btn.btn-danger-tint {
+  background: #ff7875;
+  border-color: #ff7875;
+  color: #fff;
+}
+.ant-btn.btn-danger-tint:hover,
+.ant-btn.btn-danger-tint:focus {
+  background: #ff4d4f;
+  border-color: #ff4d4f;
+  color: #fff;
+}
+.ant-btn.btn-danger-tint:active {
+  background: #d9363e;
+  border-color: #d9363e;
+  color: #fff;
+}
+.ant-btn.btn-danger-tint[disabled],
+.ant-btn.btn-danger-tint[disabled]:hover {
+  background: #f5f5f5;
+  border-color: #d9d9d9;
+  color: rgba(0, 0, 0, 0.25);
+}
+
+/* 原生控件兜底（手写 input/select/textarea/button，内联样式不受影响） */
+input:not([type='checkbox']):not([type='radio']):not([type='file']),
+select,
+textarea,
+button {
+  border-radius: 4px;
+}

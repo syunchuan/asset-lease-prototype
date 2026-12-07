@@ -1,0 +1,28 @@
+{
+  "name": "@prototype/app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "rsbuild dev",
+    "build": "rsbuild build",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "antd": "4.24.16",
+    "moment": "2.30.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "6.30.1",
+    "styled-components": "5.3.11"
+  },
+  "devDependencies": {
+    "@rsbuild/core": "2.3.1",
+    "@rsbuild/plugin-react": "2.1.1",
+    "@rsbuild/plugin-styled-components": "1.7.0",
+    "@types/react": "18.3.24",
+    "@types/react-dom": "18.3.7",
+    "@types/styled-components": "5.1.35",
+    "typescript": "5.9.3"
+  }
+}
