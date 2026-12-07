@@ -2142,8 +2142,13 @@ export const rules = {
     /* 联系人串口径同 resultBodyHtml：「姓名　电话」 */
     const ct = String(v0.contact || '').trim().split(/\s+/);
 
-    /* 老系统配色：正文红字、灰说明、#3f3d3d 内容、联系卡灰底 */
-    const red = (s: string) => '<span style="color:red">' + s + '</span>';
+    /* 配色（2026-12-07 用户裁决：取消大面积红字，改「加粗深色强调 + 少量警示色」）：
+       em＝加粗深色（模式名、买家类型、操作要求）；warn＝警示色（仅"否则报价无效"等硬性后果行）；
+       callout＝琥珀提示框（长期挂网等需要框出的说明）；灰说明、#3f3d3d 内容、联系卡灰底沿用老系统 */
+    const em = (s: string) => '<span style="font-weight:bold;color:#3f3d3d">' + s + '</span>';
+    const warn = (s: string) => '<span style="color:#d46b08;font-weight:bold">' + s + '</span>';
+    const callout = (s: string) =>
+      '<div style="margin:8px 0;padding:10px 12px;background:#FFF7E6;border-left:3px solid #d46b08;color:#874d00;line-height:1.9">' + s + '</div>';
     /* 「标签：值」行（老系统 desTitle 灰 / desContent 深灰） */
     const kv = (k: string, v: string) =>
       '<div><span style="display:inline-block;color:#999;line-height:30px">' + k + '：</span>' +
@@ -2158,9 +2163,9 @@ export const rules = {
       '<div style="padding:14px;background:#f0f0f0;min-width:400px;width:fit-content">' +
       rows.map(([k, v]) => kv(k, v)).join('') + '</div>';
 
-    /* 竞买方要求（老系统第二节：红字必传清单 + 其他须知；全空兜底文案） */
+    /* 竞买方要求（第二节：必传清单深灰＋加粗前缀 + 其他须知；全空兜底文案） */
     const reqBody =
-      v0.quals.map((q, i) => '<div style="color:red">（' + (i + 1) + '）报价时必须上传：' + q + '</div>').join('') +
+      v0.quals.map((q, i) => '<div style="color:#3f3d3d">（' + (i + 1) + '）' + em('报价时必须上传：') + q + '</div>').join('') +
       (v0.bidRequirements
         ? '<div style="margin-top:20px"><div>其他' + provider + '须知：</div><div style="color:#3f3d3d">' + v0.bidRequirements + '</div></div>'
         : '') +
@@ -2172,12 +2177,12 @@ export const rules = {
     let h =
       '<p style="padding:20px 0;color:#666">' + v0.execOrg + '（租售执行方）受' + v0.lessor +
       '（租售方）委托，对' + v0.name + '（标的）采用' + v0.bidText +
-      '模式发起了' + action + '，欢迎符合本标的公告要求的' + provider + '参与' + red(v0.bidText) + '。</p>';
+      '模式发起了' + action + '，欢迎符合本标的公告要求的' + provider + '参与' + em(v0.bidText) + '。</p>';
 
     h += secBox(
       '一、' + provider + '要求',
       reqBody,
-      '参加本标的的' + provider + '必须在“本平台”注册，成为有效用户（' + red(v0.buyerTypeText) + '）。'
+      '参加本标的的' + provider + '必须在“本平台”注册，成为有效用户（' + em(v0.buyerTypeText) + '）。'
     );
 
     /* 二、报名时间（老系统仅 AUCTION 显示本节；审核开始时间＝报名截止时间；
@@ -2190,8 +2195,8 @@ export const rules = {
         longTerm
           ? kv('报名开始时间', v0.signupStartText || '--') +
               kv('报名倒计时', v0.regDuration + ' 小时') +
-              '<div style="color:red;margin-top:8px">本标的采用倒计时竞价（无人参与则长期挂网）模式：' +
-              '有' + provider + '报名后自动开始报名倒计时，倒计时结束时截止报名与报价；无人报名时本标的长期挂网，报名入口持续开放。</div>'
+              callout('本标的采用倒计时竞价（无人参与则长期挂网）模式：' +
+              '有' + provider + '报名后自动开始报名倒计时，倒计时结束时截止报名与报价；无人报名时本标的长期挂网，报名入口持续开放。')
           : kv('报名开始时间', v0.signupStartText || '--') +
               kv('报名截止时间', v0.signupEndIso || '--') +
               kv('报名审核开始时间', v0.signupEndIso || '--') +
@@ -2199,7 +2204,7 @@ export const rules = {
         longTerm
           ? undefined
           : '请在报名有效时间段' +
-              red('按标的公告要求上传附件及完善联系方式进行报名，' + provider + '审核通过后才能参与报价竞价。')
+              em('按标的公告要求上传附件及完善联系方式进行报名，' + provider + '审核通过后才能参与报价竞价。')
       );
     }
 
@@ -2215,13 +2220,13 @@ export const rules = {
               kv('资格预审时长', v0.auditDuration + ' 小时') +
               kv('竞价时长', v0.quoteHours + ' 小时 ' + v0.quoteMinutes + ' 分钟') +
               kv('延时周期', v0.delayCycle + ' 分钟') +
-              '<div style="color:red;margin-top:8px">时间节点计算方式：</div>' +
-              rules.longTermNoticeLines(v0).map((l) => '<div style="color:red">' + l + '</div>').join('')
+              '<div style="margin-top:8px">' + em('时间节点计算方式：') + '</div>' +
+              rules.longTermNoticeLines(v0).map((l) => '<div style="color:#3f3d3d">' + l + '</div>').join('')
           : kv('竞价开始时间', v0.start || '--') +
               kv('竞价截止时间', v0.end || '--') +
               kv('延时周期', v0.delayCycle + ' 分钟') +
-              '<div style="color:red;margin-top:8px">在项目规定的报价时间截止后将进入5分钟的竞价倒计时阶段，若在倒计时内有更高的报价，则自动顺延5分钟计算倒计时，直到倒计时内无更高报价，则竞价结束。</div>',
-        '请在报名有效时间段' + red('按标的公告要求上传附件及完善联系方式后，进入竞价大厅参与在线竞价。')
+              '<div style="color:#3f3d3d;margin-top:8px">在项目规定的报价时间截止后将进入5分钟的竞价倒计时阶段，若在倒计时内有更高的报价，则自动顺延5分钟计算倒计时，直到倒计时内无更高报价，则竞价结束。</div>',
+        '请在报名有效时间段' + em('按标的公告要求上传附件及完善联系方式后，进入竞价大厅参与在线竞价。')
       );
     } else {
       h += secBox(
@@ -2251,13 +2256,13 @@ export const rules = {
         depBody += '<div>' + provider + '在线申请保函，由保函代替保证金</div>';
       }
       depBody +=
-        '<div style="color:red;margin-top:8px">注：请' + provider + '按本标的公告要求' +
+        '<div style="margin-top:8px">' + warn('注：请' + provider + '按本标的公告要求' +
         (v0.depositWay === '电子保函（推荐）'
           ? '在线申请保函'
           : v0.depositWay === '保函或转账'
             ? '在线申请保函或缴纳保证金'
             : '缴纳保证金') +
-        '，否则报价无效。</div>';
+        '，否则报价无效。') + '</div>';
     }
     h += secBox(isAuction ? '四、保证金' : '三、保证金', depBody);
 
@@ -2266,7 +2271,7 @@ export const rules = {
       h += secBox(
         '四、响应文件要求',
         kv('文件必须上传', v0.responseRequired ? '是' : '否') +
-          (v0.responseRequired ? kv('文件上传说明', red(v0.responseNote || '—')) : '')
+          (v0.responseRequired ? kv('文件上传说明', v0.responseNote || '—') : '')
       );
     }
 
@@ -2275,37 +2280,38 @@ export const rules = {
     let otherBody = '<div>（一）成交原则说明</div>';
     if (isAuction) {
       /* 2026-11-26 公示口径：在线公开竞价亦可启用原承租人优先权（C-97），同价时按优先权人优先 */
-      otherBody += '<p style="color:red">在符合标的公告要求按报价最高的原则推荐成交' + provider +
+      otherBody += '<p style="color:#3f3d3d">在符合标的公告要求' + em('按报价最高的原则推荐成交') + provider +
         '。如出现两个及以上' + provider + '报价相同且均为最高，' +
-        (v0.priorityRight ? '则按优先权人优先的原则推荐成交' + provider + '。</p>' : '则由租售方自主选定成交' + provider + '。</p>');
+        (v0.priorityRight ? '则' + em('按优先权人优先的原则') + '推荐成交' + provider + '。</p>' : '则由租售方自主选定成交' + provider + '。</p>');
       /* 2026-11-26 用户裁决：不公示优先权人信息，仅公示其权利说明（与其他内容对齐、不缩进、不特别提醒不公示） */
       if (v0.priorityRight) {
-        otherBody += '<div style="color:red">优先权人权利说明：本标的设置原承租人优先权，' +
+        otherBody += '<div style="color:#3f3d3d">' + em('优先权人权利说明：') + '本标的设置原承租人优先权，' +
           '优先权人可在竞价过程中按当前最高价等价出价（与最高价一致、不加价）；如出现两个及以上' + provider +
           '报价相同且均为最高，按优先权人优先的原则推荐成交' + provider + '。</div>';
       }
     } else {
       otherBody +=
-        '<p style="color:red">在符合标的公告要求的' + provider + '数量不少于“' + v0.minBidders +
-        '家”的前提下，按“' + v0.winRule + '”的原则推荐成交' + provider + '。如出现两个及以上' + provider + sameTop +
+        '<p style="color:#3f3d3d">在符合标的公告要求的' + provider + '数量不少于“' + em(v0.minBidders + '家') +
+        '”的前提下，按“' + em(v0.winRule) + '”的原则推荐成交' + provider + '。如出现两个及以上' + provider + sameTop +
         '相同且均为最高，' +
-        (v0.priorityRight ? '则按优先权人优先的原则推荐成交' + provider + '。</p>' : '则由租售方自主选定成交' + provider + '。</p>');
+        (v0.priorityRight ? '则' + em('按优先权人优先的原则') + '推荐成交' + provider + '。</p>' : '则由租售方自主选定成交' + provider + '。</p>');
       /* 2026-11-26 用户裁决：不公示优先权人信息，仅公示其权利说明（与其他内容对齐、不缩进、不特别提醒不公示） */
       if (v0.priorityRight) {
-        otherBody += '<div style="color:red">优先权人权利说明：本标的设置原承租人优先权，' +
+        otherBody += '<div style="color:#3f3d3d">' + em('优先权人权利说明：') + '本标的设置原承租人优先权，' +
           '如出现两个及以上' + provider + '报价相同且均为最高，按优先权人优先的原则推荐成交' + provider + '。</div>';
       }
     }
     otherBody += '<p>（二）报价说明</p>';
     if (isAuction) {
       otherBody +=
-        '<p style="color:red">本标的采用“' + v0.bidText + '”竞价模式，' + provider +
+        '<p style="color:#3f3d3d">本标的采用“' + em(v0.bidText) + '”竞价模式，' + provider +
         '须在本标的公告规定的报价有效时间段内，在线上传资格及响应文件（不含报价）并完成初始报价后，进入竞价大厅参与多次匿名公开竞价（竞价涨价基数为' +
-        money0(v0.step) + '元），每一次报价须按涨价基数的整数倍调增，最后提交的竞价价将作为最终报价。</p>';
+        em(money0(v0.step) + '元') + '），每一次报价须按涨价基数的整数倍调增，最后提交的竞价价将作为最终报价。</p>';
     } else {
       otherBody +=
-        '<p style="color:red">本标的采用“' + v0.bidText + '”竞价模式，' + provider +
-        '须在本标的公告规定的报价有效时间段内进行在线报价，在报价截止前可修改报价，报价时所提交的金额（报价总额与明细报价金额）必须与响应文件中报价金额一致，否则报价无效。</p>';
+        '<p style="color:#3f3d3d">本标的采用“' + em(v0.bidText) + '”竞价模式，' + provider +
+        '须在本标的公告规定的报价有效时间段内进行在线报价，在报价截止前可修改报价，报价时所提交的金额（报价总额与明细报价金额）必须与响应文件中报价金额一致，' +
+        warn('否则报价无效。') + '</p>';
     }
     h += secBox('五、其他要求及说明', otherBody);
 
@@ -2331,7 +2337,8 @@ export const rules = {
     );
 
     h +=
-      '<div style="margin:10px 0;padding-bottom:10px"><div style="color:red">免责声明：租售方、第三方专业服务机构在本页面发布的所有信息必须真实、完整、有效，并对此承担相应的法律责任。</div></div>';
+      '<div style="margin:10px 0;padding-bottom:10px"><div style="color:#666">' + em('免责声明：') +
+      '租售方、第三方专业服务机构在本页面发布的所有信息必须真实、完整、有效，并对此承担相应的法律责任。</div></div>';
     return h;
   },
 
