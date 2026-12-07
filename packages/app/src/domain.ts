@@ -2661,7 +2661,9 @@ function view(i?: number, gIdx?: number): TargetView {
     end,
     startIso: isAuction ? toISO(t.auctionStart) : toISO(t.quoteStart),
     endIso: isAuction ? toISO(auctionEndCalc) : toISO(t.quoteEnd),
-    quoteTimeMode: isAuction ? undefined : t.quoteTimeMode,
+    /* 报价时间模式与发布页表单同口径兜底（2026-12-07 修复：未落库的标的按表单默认
+       pub_notice 展示，否则公告预览「报价开始时间」显示为 '--'，须手动改时间才正确） */
+    quoteTimeMode: isAuction ? undefined : t.quoteTimeMode || 'pub_notice',
     depositWay: t.depositWay || '电子保函（推荐）',
     buyerTypeText: t.buyerType === 'both' ? '企业用户或个人用户' : '仅企业用户',
     quals: t.quals || [],
