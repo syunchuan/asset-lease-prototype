@@ -10,11 +10,11 @@
    ========================================================= */
 
 import React, { useState } from 'react';
-import { Button, Drawer, Table, Tag, Timeline } from 'antd';
+import { Button, Drawer, Table, Tag, Timeline, message } from 'antd';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PageWrap, StatusTag } from '../../ui';
 import { go, openTab } from '../../nav';
-import { batch, batches, openResults, rules, useStoreVersion } from '../../domain';
+import { batch, batches, canCancelLongTerm, cancelLongTerm, delayNotices, openResults, rules, useStoreVersion } from '../../domain';
 import type { Target, TargetView } from '../../domain';
 import { findTargetRow } from './project-rows';
 import { STATUS_META } from './Registration';
@@ -139,8 +139,10 @@ export function ProjectDetailPage() {
   const evalOn = rules.showEval(bidMode) && (rules.evalLocked(bidMode) || v.evalOn);
   const steps = rules.flowSteps(bidMode, evalOn);
   const stepDone = row ? rules.flowStepDone(bidMode, evalOn, row.status) : v.status === 'ended' ? steps.length : 2;
-  const ops = (row ? OPS_BY_STATUS[row.status] || ['流转记录'] : ['补遗', '取消公告', '资格预审', '流转记录'])
+  const opsBase = (row ? OPS_BY_STATUS[row.status] || ['流转记录'] : ['补遗', '取消公告', '资格预审', '流转记录'])
     .filter((label) => label !== '进入评审室' || evalOn);
+  /* 2026-12-21 C-101：仅满足「一次性报价启用自动延期且无人报价」或「倒计时竞价报名进行中且无人报名」时显示取消长期挂网 */
+  const ops = canCancelLongTerm(gIdx, tIdx).ok ? [...opsBase, '取消长期挂网'] : opsBase;
 
   /* 开标门控：开标后才可查看报价明细（用户口径 2026-11-11，关联 REQ-128） */
   const isAuction = bidMode === 'auction';
@@ -245,6 +247,23 @@ export function ProjectDetailPage() {
       document.querySelector('[data-sect="flow"]')?.scrollIntoView({ behavior: 'smooth' });
       return;
     }
+    /* 2026-12-21 C-101：取消长期挂网——终止自动延期 / 报名倒计时，结果按废标（报价类）/ 流标（竞价类）出具，
+       并进入该标的结果公告发布页（目标粒度） */
+    if (label === '取消长期挂网') {
+      const res = cancelLongTerm(gIdx, tIdx);
+      if (!res) {
+        message.warning('当前标的不满足取消长期挂网条件');
+        return;
+      }
+      message.success(
+        res.status === '流标'
+          ? '已取消长期挂网：报名倒计时已终止，按流标处理，正在进入结果公告发布页'
+          : '已取消长期挂网：自动延期已终止，按废标处理，正在进入结果公告发布页',
+      );
+      /* 结果公告发布页属于流程页：按既有跳转口径在当前页内进入 */
+      go(navigate, '/admin/result-notice?no=' + v.code + '&scope=target');
+      return;
+    }
     const url = OP_MAP[label];
     if (!url) return;
     go(navigate, TARGET_SCOPED.has(url) ? url + '?no=' + v.code + '&t=' + tIdx : url);
@@ -255,6 +274,8 @@ export function ProjectDetailPage() {
 
   /* 标的原始数据（子区块需读 TargetPanel / TradePanel 全量设置；2026-11-12 用户裁决：公告编辑页设置的内容全部展示） */
   const raw: Target = p.targets[tIdx];
+  /* 2026-12-21 C-100：自动延期公告轮次数据（每轮留存，公告列表仅展示最近一次） */
+  const delayLog = delayNotices.list(gIdx, tIdx);
   const isLease = v.flowMode === 'lease';
   const leaseTotal = isLease && v.monthRent ? v.monthRent * v.leaseMonths : 0;
   const escMode = raw.escalationMode || 'none';
@@ -282,6 +303,7 @@ export function ProjectDetailPage() {
               <Tag>{v.bidText}</Tag>
               {v.city && <Tag>{v.city}</Tag>}
               <Tag color={stColor}>{stText}</Tag>
+              {v.longTermCancelled && <Tag>取消长期挂网</Tag>}
             </div>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -291,7 +313,7 @@ export function ProjectDetailPage() {
                   {label}
                 </Button>
               ) : (
-                <Button key={i} onClick={() => onOp(label)}>
+                <Button key={i} danger={label === '取消长期挂网'} onClick={() => onOp(label)}>
                   {label}
                 </Button>
               ),
@@ -388,7 +410,27 @@ export function ProjectDetailPage() {
         <KVGrid
           cols={4}
           items={[
-            ...(!isAuction ? ([['报价时间模式', v.quoteTimeMode === 'specified_time' ? '指定时间范围内报价' : '公告发布后即可报价']] as KV[]) : []),
+            ...(!isAuction
+              ? ([
+                  ['报价时间模式', v.quoteTimeMode === 'specified_time' ? '指定时间范围内报价' : '公告发布后即可报价'],
+                  /* 2026-12-21 C-100：自动延期标的级配置（仅一次性报价 / 综合评分） */
+                  ['是否启用自动延期', raw.autoDelay ? '是' : '否'],
+                  ['延期时间（天）', raw.autoDelay ? String(raw.delayTimeValue ?? '—') : '—'],
+                  ...(raw.longTermCancelledAt
+                    ? ([['取消长期挂网', raw.longTermCancelledAt + '（自动延期已终止，按废标处理）']] as KV[])
+                    : []),
+                  ...(delayLog.length
+                    ? ([
+                        [
+                          '自动延期记录',
+                          '已自动延期 ' + delayLog.length + ' 轮（每轮公告数据留存，相关公告与门户仅展示最近一次：第 ' +
+                            delayLog[delayLog.length - 1].round + ' 轮 +' + delayLog[delayLog.length - 1].days +
+                            ' 天，至 ' + delayLog[delayLog.length - 1].to + '）',
+                        ],
+                      ] as KV[])
+                    : []),
+                ] as KV[])
+              : []),
             ...(row?.times || []).map((t) => [
               t.k + '时间',
               <span key={t.k} style={{ color: t.color, fontWeight: t.strong ? 500 : 400 }}>{t.v}</span>,
@@ -401,6 +443,9 @@ export function ProjectDetailPage() {
                         ['报名倒计时', (raw.regDuration ?? 24) + ' 小时'],
                         ['资格预审时长', (raw.auditDuration ?? 24) + ' 小时'],
                       ] as KV[])
+                    : []),
+                  ...(raw.longTermCancelledAt
+                    ? ([['取消长期挂网', raw.longTermCancelledAt + '（报名倒计时已终止，按流标处理）']] as KV[])
                     : []),
                   ['竞价时长', (raw.quoteHours ?? 1) + ' 小时 ' + (raw.quoteMinutes ?? 0) + ' 分钟'],
                   ['延时周期', (raw.delayCycle ?? 5) + ' 分钟（竞价结束前一个延时周期内出价则顺延一个延时周期）'],
@@ -679,7 +724,7 @@ export function ProjectDetailPage() {
           <div style={{ fontSize: 13, color: 'rgba(0,0,0,.45)' }}>暂无公告。</div>
         )}
         <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 12 }}>
-          公告链接在<b>新窗口</b>打开门户端公告详情；每标的一份公告（REQ-V4-04），延期复用变更类型 + <code>[延期]</code> 标题前缀，系统不提供自动延期。
+          公告链接在<b>新窗口</b>打开门户端公告详情；每标的一份公告（REQ-V4-04）。一次性报价启用自动延期后，报价截止人数不足自动发布延期公告（复用变更类型 + <code>[延期]</code> 标题前缀）；每轮延期公告数据留存，相关公告与门户仅展示最近一次；在线公开竞价不提供自动延期，倒计时模式无人报名可执行「取消长期挂网」。
         </div>
       </Block>
 

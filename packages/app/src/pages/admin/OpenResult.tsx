@@ -3,9 +3,9 @@
    入口：标的列表「确定开标结果」（一次性报价 / 综合评分）或「确定竞价结果」（在线公开竞价，
          2026-11-12 用户裁决按钮按竞价方式分文案）/ 标的详情 / 标的评审页「结束评审」，
          携带 ?no=<标的编号>&t=<标的下标>
-   （2026-11-11 用户裁决：取消开标室工作台，入口直达本页；底部操作按钮
-     按数据情况显隐——已确认结果后执行方环节出现 打印成交结果 / 提交给委托方确认，
-     委托方环节出现 结束确认，发布结果公告）
+   （2026-11-11 用户裁决：取消开标室工作台，入口直达本页；2026-12-21 C-106 修订：
+     确认页合并为单一「完成确认」，一次保存结果并进入当前标的结果公告发布页；
+     委托项目执行方仅「提交给委托方确认」，委托方「完成确认」与自主组织一致；已发布后底部为打印 + 变更公告）
    - 第①步 确定开标结果：废标 / 流标 / 成交（选成交竞买方 + 原承租人优先权人工确认）
    - 第②步 成交结果说明：逐竞买方录入成交 / 未成交理由（展示给竞买方）
    - 流标口径按竞价方式确定（REQ-25 ④、REQ-67A；2026-11-12 用户裁决定稿：在线公开竞价＝
@@ -25,7 +25,8 @@
      成交结果列表）；变更模式重新确认后以「发布结果变更公告」公示（结果公告发布页按
      ?change=1 出「成交结果变更公告」口径，正文按标的公示最新结果，无变更前后对比）
    - 已发布结果公告的已确认结果：底部仅 打印成交结果 + 发布结果变更公告（2026-11-12 用户裁决）；
-     未发布状态维持委托流转门控（提交委托方 / 结束确认发布）
+     未发布状态为单一「完成确认」（委托执行方为「提交给委托方确认」），C-106：不再弹“继续确认下一标的”，
+     点击后保存并进入当前标的结果公告发布页（可发布或直接离开，项目列表发布项目级时兜底一并发布）
    - 变更模式（?change=1）底部仅 打印成交结果 + 发布结果变更公告，且**不设「下一步 / 提交开标结果」**：
      「发布结果变更公告」本身就是提交动作（落库变更后的结果 + 作废重建通知书 + 进入变更公告页），
      恒可点（2026-11-12 用户裁决·二次：「发布结果变更公告就是下一步」；不得因未提交而禁用）
@@ -36,7 +37,7 @@ import { Alert, Button, Checkbox, Input, Modal, Radio, Select, Table, Tag, messa
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PageWrap } from '../../ui';
 import { openTab } from '../../nav';
-import { awards, autoFinalize, openQuotes, openResults, batch, batches, resultCardStates, rules, useStoreVersion } from '../../domain';
+import { awards, autoFinalize, openQuotes, openResults, batch, batches, resultNoticeOpts, rules, useStoreVersion } from '../../domain';
 import type { OpenQuote, Batch, TargetView } from '../../domain';
 import { findRow } from './project-rows';
 
@@ -106,6 +107,8 @@ export function OpenResultPage() {
   const count = quotes.length;
   const min = view.bidMode === 'auction' ? 1 : t.minBidders;
   const failDisabled = count >= min;
+  /* 2026-12-21 C-100：启用自动延期且未取消长期挂网的一次性报价标的，人数不足不自动废标 */
+  const autoDelayHold = !isAuction && !!t.autoDelay && !t.longTermCancelledAt;
   const countTitle =
     countLabel + ' ' + count + (failDisabled
       ? ' ≥ 要求最少 ' + min + '，不可选流标'
@@ -130,25 +133,37 @@ export function OpenResultPage() {
         ? stored.status === '成交' ? 'win' : stored.status === '废标' ? 'reject' : 'fail'
         : 'win',
   );
-  const [step, setStep] = useState<1 | 2>(1);
-  const [fbType, setFbType] = useState<'perf' | 'other'>('perf');
+  const [step, setStep] = useState<1 | 2>(
+    stored?.status === '成交' && quotes.length > 0 ? 2 : 1,
+  );
+  const [fbType, setFbType] = useState<'perf' | 'other'>(
+    stored?.status === '废标' && stored.resultDesc && stored.resultDesc !== '竞买方未履约，详见未履约说明附件'
+      ? 'other'
+      : 'perf',
+  );
   /** 废标说明文本（fbType＝other 时的必填说明，随结果落库） */
-  const [descText, setDescText] = useState('');
-  const [winIdx, setWinIdx] = useState(0);
+  const [descText, setDescText] = useState(
+    stored?.status === '废标' && stored.resultDesc && stored.resultDesc !== '竞买方未履约，详见未履约说明附件'
+      ? stored.resultDesc
+      : '',
+  );
+  const [winIdx, setWinIdx] = useState(() => {
+    const i = stored?.status === '成交' ? quotes.findIndex((q) => q.buyer === stored.buyer) : -1;
+    return i >= 0 ? i : 0;
+  });
   const [prioChk, setPrioChk] = useState(true);
   const [smsChk, setSmsChk] = useState(false);
   /* 第②步成交 / 未成交理由（key＝报价 id） */
-  const [reasons, setReasons] = useState<Record<string, string>>({});
-  const [submitOpen, setSubmitOpen] = useState(false);
+  const [reasons, setReasons] = useState<Record<string, string>>(() => ({ ...(stored?.reasons || {}) }));
   /* 变更成交结果（2026-11-12 用户裁决·晚）：页面内不设变更按钮；列表「变更成交结果」
      新窗口直达本页（?change=1）进入变更模式——可变更成交竞买方 / 变更为废标 / 流标；
      已废标 / 流标结果不可变更（列表无入口）；评审结果不随变更修改（评审页对已落库结果锁定） */
-  const [editing, setEditing] = useState(sp.get('change') === '1' && !!stored);
-  /* 结果公告是否已发布（分组级状态；已发布后底部＝打印成交结果 + 发布结果变更公告） */
-  const published = row?.status === '已发布结果公告';
+  const changeMode = sp.get('change') === '1' && !!stored;
+  /* 结果公告是否已发布（C-106：目标粒度结果公告已单独发布，或分组级已发布；已发布后底部＝打印成交结果 + 发布结果变更公告） */
+  const published = row?.status === '已发布结果公告' || !!resultNoticeOpts.get(pIdx, view.idx);
   /* 变更模式进入提示（对齐原页内变更按钮的 toast 口径） */
   React.useEffect(() => {
-    if (editing)
+    if (changeMode)
       message.info('已进入变更成交结果模式：改选成交竞买方（或改为废标 / 流标）后，点「发布结果变更公告」即提交变更并进入变更公告页（评审结果不可变更）');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -178,33 +193,26 @@ export function OpenResultPage() {
 
   const toStep = (n: 1 | 2) => setStep(n);
 
-  const mainAction = () => {
-    if (step === 1 && res === 'win') {
-      if (!winner) {
-        message.error('请选择成交竞买方');
-        return;
-      }
-      if (prioShow && !prioChk) {
-        message.error('请人工确认原承租人优先权匹配');
-        return;
-      }
-      toStep(2);
-      return;
-    }
-    setSubmitOpen(true);
-  };
-
-  /** 落库当前表单结果（成交 / 废标 / 流标） */
+  /** 落库当前表单结果（成交 / 废标 / 流标）；保留系统/流转标记（自动定标、取消长期挂网、已提交委托方） */
   const saveResult = () => {
+    const keep = stored
+      ? {
+          ...(stored.submittedToClient ? { submittedToClient: true } : {}),
+          ...(stored.autoDone ? { autoDone: true } : {}),
+          ...(stored.cancelLongTerm ? { cancelLongTerm: true } : {}),
+        }
+      : {};
     if (res === 'win' && winner) {
       /* 逐竞买方理由随结果落库（成交结果会签单打印真实数据，2026-11-12 用户裁决） */
       const rs: Record<string, string> = {};
       quotes.forEach((q, i) => { rs[q.id] = reasonOf(q, i); });
       openResults.save(pIdx, view.idx, {
+        ...keep,
         status: '成交', buyer: winner.buyer, amt: winner.amt, at: nowStamp(), reasons: rs,
       });
     } else {
       openResults.save(pIdx, view.idx, {
+        ...keep,
         status: res === 'reject' ? '废标' : '流标',
         at: nowStamp(),
         /* 废标 / 流标说明落库：未履约＝固定口径（附件演示件），其他＝必填文本，流标＝固定流标口径 */
@@ -214,18 +222,6 @@ export function OpenResultPage() {
             : rules.failReason(view.bidMode),
       });
     }
-  };
-
-  const doSubmit = () => {
-    saveResult();
-    setSubmitOpen(false);
-    setEditing(false);
-    message.success(
-      isSelf
-        ? confirmText + '已确认，可打印成交结果或发布结果公告'
-        : confirmText + '已确认，可打印成交结果或提交给委托方确认',
-    );
-    /* 停留本页：底部按钮按已确认状态切换（打印成交结果 / 提交给委托方确认） */
   };
 
   /* 变更模式（2026-11-12 用户裁决·二次）：「发布结果变更公告」即本页唯一动作——
@@ -256,41 +252,62 @@ export function OpenResultPage() {
 
   /* ---------- 委托项目流转（REQ-75）：演示切换已取消（2026-11-12），初始＝执行方·待提交；
      提交给委托方确认落库（submittedToClient），刷新 / 上一步返回后仍保持「委托方·待确认」；
-     委托项目执行方环节仅可 打印成交结果 / 提交给委托方确认，发布结果公告属委托方终局决策（2026-11-12 用户裁决） ---------- */
+     2026-12-21 C-106：执行方仅提交给委托方确认（一次保存并提交），委托方「完成确认」与自主组织一致 ---------- */
   const [flow, setFlow] = useState<'agent' | 'client'>(!isSelf && stored?.submittedToClient ? 'client' : 'agent');
   const FLOW_TIP: Record<string, string> = {
-    agent: '委托项目（执行方视角）：确认' + confirmText + '后「提交给委托方确认」，提交后执行方不可再修改，进入「待委托方确认」。',
-    client: '委托项目（委托方视角）：执行方已提交，委托方「完成确认」结束该标的的结果确认。',
+    agent: '委托项目（执行方视角）：填写结果后点击「提交给委托方确认」，一次保存并提交，提交后执行方不可再修改，等待委托方「完成确认」进入标的结果公告发布页。',
+    client: '委托项目（委托方视角）：执行方已提交，点击「完成确认」与自主组织效果一致——保存当前标的结果并进入当前标的结果公告发布页。',
   };
   /* 已发布结果公告：委托流转已走完，当前环节与提示改按「结果已发布 / 变更走列表入口」口径（2026-11-12 用户裁决） */
   const PUBLISHED_TIP = '结果公告已发布：如需变更成交结果，请从标的列表「变更成交结果」进入本页变更模式；改选成交竞买方后直接点「发布结果变更公告」提交变更并公示最新结果。';
-  const submitToClient = () => {
-    const cur = openResults.get(pIdx, view.idx);
-    if (cur) openResults.save(pIdx, view.idx, { ...cur, submittedToClient: true });
-    message.success('已提交给委托方确认，提交后执行方不可再修改，进入「待委托方确认」');
-    setFlow('client');
+
+  const primaryLabel =
+    step === 1 && res === 'win'
+      ? '下一步'
+      : !isSelf && flow === 'agent'
+        ? '提交给委托方确认'
+        : '完成确认';
+
+  /* 2026-12-21 C-106：确认页单入口——合并提交与完成确认，一次保存结果并进入当前标的结果公告发布页；
+     委托执行方仅保存并提交给委托方确认；取消“继续确认下一标的”弹窗 */
+  const finalizeConfirm = () => {
+    if (res === 'win') {
+      if (!winner) {
+        message.error('请选择成交竞买方');
+        return;
+      }
+      if (prioShow && !prioChk) {
+        message.error('请人工确认原承租人优先权匹配');
+        return;
+      }
+    }
+    /* 自动定标 / 取消长期挂网已落库的结果不覆盖系统结论 */
+    if (!(stored?.autoDone || stored?.cancelLongTerm)) saveResult();
+    if (!isSelf && flow === 'agent') {
+      const cur = openResults.get(pIdx, view.idx);
+      if (cur) openResults.save(pIdx, view.idx, { ...cur, submittedToClient: true });
+      message.success('已提交给委托方确认，等待委托方「完成确认」');
+      setFlow('client');
+      return;
+    }
+    message.success(confirmText + '已完成确认，正在进入标的结果公告发布页');
+    navigate('/admin/result-notice?no=' + no + '&t=' + view.idx + '&scope=target');
   };
 
-  /* 完成确认（2026-11-24 用户裁决）：只提交确认结果、不发结果公告——
-     组内还有待确认标的时弹框引导逐个确认（当前页打开下一标的确认页）；
-     所有标的确认完成时弹框引导发布项目级结果公告（当前页打开） */
-  const [finalNext, setFinalNext] = useState<{ name: string; code: string; t: number } | null>(null);
-  const [finalOpen, setFinalOpen] = useState(false);
-  const openFinal = () => {
-    const next = resultCardStates(pIdx)
-      .slice(0, views.length)
-      .find((c) => c.st.kind === 'unset' && c.v.idx !== view.idx);
-    setFinalNext(next ? { name: next.v.name, code: next.v.code, t: next.v.idx } : null);
-    setFinalOpen(true);
-  };
-  const confirmFinal = () => {
-    setFinalOpen(false);
-    if (finalNext) {
-      message.success('当前标的确认结果已提交');
-      navigate('/admin/open-result?no=' + finalNext.code + '&t=' + finalNext.t);
-    } else {
-      navigate('/admin/result-notice?no=' + no);
+  const primaryAction = () => {
+    if (step === 1 && res === 'win') {
+      if (!winner) {
+        message.error('请选择成交竞买方');
+        return;
+      }
+      if (prioShow && !prioChk) {
+        message.error('请人工确认原承租人优先权匹配');
+        return;
+      }
+      toStep(2);
+      return;
     }
+    finalizeConfirm();
   };
 
   return (
@@ -446,8 +463,22 @@ export function OpenResultPage() {
               message="该标的参与人数不足且非长期挂网，已由系统自动完成定标（流标），无需人工确认。"
             />
           )}
+          {/* 2026-12-21 C-100：已启用自动延期且未取消长期挂网——人数不足走自动延期，不自动废标 */}
+          {autoDelayHold && !failDisabled && !stored && (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={
+                <span>
+                  参与人数不足（{countLabel} {count} 家 &lt; 要求最少 {min} 家）：该标已启用<b>自动延期</b>（延期 {t.delayTimeValue || '—'} 天/轮），
+                  报价截止时将自动发布 [延期] 公告并顺延报价截止、保留原报价数据，<b>不执行自动废标</b>；如需提前终止，请在标的列表 / 标的详情点击「取消长期挂网」。
+                </span>
+              }
+            />
+          )}
           {/* REQ-V4-14.1（A-1）：参与人数不足 → 系统自动废标，标的状态置「待发布结果公告」 */}
-          {!failDisabled && !stored?.autoDone && (
+          {!failDisabled && !stored?.autoDone && !autoDelayHold && (
             <Alert
               type="error"
               showIcon
@@ -477,12 +508,13 @@ export function OpenResultPage() {
                 value={res}
                 onChange={(e) => setRes(e.target.value as 'reject' | 'fail' | 'win')}
               >
-                {/* 参与人数不足：仅可选流标（废标 / 成交禁用）；人数充足：流标禁用 */}
-                <Radio value="reject" disabled={!failDisabled}>废标</Radio>
-                <span title={countTitle} style={{ opacity: failDisabled ? 0.55 : undefined }}>
-                  <Radio value="fail" disabled={failDisabled}>流标</Radio>
+                {/* 参与人数不足：仅可选流标（废标 / 成交禁用）；人数充足：流标禁用；
+                    2026-12-21 C-100：启用自动延期且未取消长期挂网的标的，不可在此手动废标/流标 */}
+                <Radio value="reject" disabled={!failDisabled || autoDelayHold}>废标</Radio>
+                <span title={countTitle} style={{ opacity: failDisabled || autoDelayHold ? 0.55 : undefined }}>
+                  <Radio value="fail" disabled={failDisabled || autoDelayHold}>流标</Radio>
                 </span>
-                <Radio value="win" disabled={!failDisabled}>成交</Radio>
+                <Radio value="win" disabled={!failDisabled || autoDelayHold}>成交</Radio>
               </Radio.Group>
 
               {/* 流标说明 */}
@@ -712,91 +744,38 @@ export function OpenResultPage() {
         </div>
       )}
 
-      {/* 底部操作：按数据情况显隐（2026-11-11 用户裁决） */}
+      {/* 底部操作：2026-12-21 C-106 单入口——未发布时仅「完成确认」（委托方同）/ 执行方「提交给委托方确认」；
+          已发布后底部＝打印成交结果 + 发布结果变更公告；无“继续确认下一标的”弹窗 */}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
         {view.evalOn && (
           <Button size="large" onClick={() => navigate('/admin/review-target?no=' + no + '&t=' + view.idx)}>
             返回评审室
           </Button>
         )}
-        {stored && !editing ? (
+        {published ? (
           <>
             <Button size="large" onClick={() => openTab('/admin/print-deal-result?no=' + no)}>打印成交结果</Button>
-            {/* 已发布结果公告（2026-11-12 用户裁决）：底部仅 打印成交结果 + 发布结果变更公告
-                （变更动作由列表入口进入变更模式；变更公告按最新结果公示，对齐老系统） */}
-            {published ? (
-              <Button type="primary" size="large" onClick={() => navigate('/admin/result-notice?no=' + no + '&t=' + view.idx + '&change=1')}>
+            {changeMode ? (
+              <Button type="primary" size="large" onClick={publishChange}>发布结果变更公告</Button>
+            ) : (
+              <Button
+                type="primary"
+                size="large"
+                onClick={() => navigate('/admin/result-notice?no=' + no + '&t=' + view.idx + '&change=1')}
+              >
                 发布结果变更公告
               </Button>
-            ) : (
-              <>
-                {/* 委托流转门控（REQ-75，2026-11-12 用户裁决）：委托项目执行方环节仅可提交委托方确认；
-                    发布结果公告属委托方终局决策，委托方环节才出现。
-                    自主组织（isSelf）无委托环节，结果确认后直接出现发布 */}
-                {!isSelf && flow === 'agent' ? (
-                  <Button type="primary" size="large" onClick={submitToClient}>提交给委托方确认</Button>
-                ) : (
-                  <Button type="primary" size="large" onClick={openFinal}>完成确认</Button>
-                )}
-              </>
             )}
           </>
         ) : (
           <>
-            {/* 变更成交结果模式（2026-11-12 用户裁决·二次）：底部＝打印成交结果 + 发布结果变更公告；
-                「发布结果变更公告」就是本页的提交动作（落库变更 + 作废重建通知书 + 进变更公告页），
-                恒可点，不另设「下一步 / 提交开标结果」 */}
-            {published ? (
-              <>
-                <Button size="large" onClick={() => openTab('/admin/print-deal-result?no=' + no)}>打印成交结果</Button>
-                <Button type="primary" size="large" onClick={publishChange}>发布结果变更公告</Button>
-              </>
-            ) : (
-              <>
-                {step === 2 && <Button size="large" onClick={() => toStep(1)}>重新选择成交竞买方</Button>}
-                <Button type="primary" size="large" onClick={mainAction}>
-                  {step === 2 || res !== 'win' ? '提交' + confirmText : '下一步'}
-                </Button>
-              </>
-            )}
+            {step === 2 && <Button size="large" onClick={() => toStep(1)}>重新选择成交竞买方</Button>}
+            <Button type="primary" size="large" disabled={autoDelayHold} onClick={primaryAction}>
+              {primaryLabel}
+            </Button>
           </>
         )}
       </div>
-
-      {/* 提交二次确认 */}
-      <Modal
-        open={submitOpen}
-        title="确认"
-        onCancel={() => setSubmitOpen(false)}
-        onOk={doSubmit}
-        okText="确定"
-        cancelText="取消"
-      >
-        <div style={{ lineHeight: '22px' }}>
-          {isAuction
-            ? '确认提交竞价结果？（在未发布结果公告前，您均可通过"修改竞价结果"修改竞价结果）'
-            : '确认提交开标结果？（在未发布结果公告前，您均可通过"修改开标结果"修改开标结果）'}
-        </div>
-      </Modal>
-
-      {/* 完成确认引导弹框（2026-11-24 用户裁决）：只提交确认结果不发公告——
-          组内还有待确认标的 → 引导逐个确认；全部确认完成 → 引导发布项目级结果公告 */}
-      <Modal
-        open={finalOpen}
-        title={finalNext ? '继续确认下一标的' : '结果确认完成'}
-        onCancel={() => setFinalOpen(false)}
-        onOk={confirmFinal}
-        okText={finalNext ? '去确认' : '发布结果公告'}
-        cancelText={finalNext ? '稍后处理' : '稍后发布'}
-      >
-        <div style={{ lineHeight: '22px' }}>
-          {finalNext ? (
-            <>当前标的确认结果已提交。项目下还有待确认标的：是否进行「<b>{finalNext.name}</b>」标的的{confirmText}确认？</>
-          ) : (
-            <>当前项目的所有标的都已进行结果确认，是否发布结果公告？</>
-          )}
-        </div>
-      </Modal>
 
       {/* 报价详情 */}
       <Modal

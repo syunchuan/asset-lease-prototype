@@ -42,6 +42,16 @@ export interface BidRecord {
   time: string;
 }
 
+/** 2026-12-21 C-100 自动延期轮次（数据表每轮留存，相关公告与门户仅展示最近一次） */
+export interface DelayRound {
+  round: number;
+  no: string;
+  at: string;
+  days: number;
+  from: string;
+  to: string;
+}
+
 export interface Target {
   code: string;
   short: string;
@@ -119,6 +129,14 @@ export interface Target {
   depositAccountNo?: string;
   /** D-20 复制建议修改标记：复制标的后须重点核对处（name/area/address/imgs/desc/attaches/deposit），修改后清除 */
   copyFlags?: string[];
+  /** 2026-12-21 C-100：一次性报价是否启用自动延期（默认否；仅一次性报价可配置） */
+  autoDelay?: boolean;
+  /** 2026-12-21 C-100：自动延期时间（天，正整数、无上限；启用时必填） */
+  delayTimeValue?: number | string;
+  /** 2026-12-21 C-101：取消长期挂网时间（写入后终止自动延期 / 报名倒计时，报名入口不再开放） */
+  longTermCancelledAt?: string;
+  /** 2026-12-21 C-101 演示：倒计时竞价报名人数（无人报名＝0；缺省按演示池 6 家） */
+  signupCount?: number;
 }
 
 /**
@@ -181,6 +199,8 @@ export interface Db {
   resultDrafts?: Record<string, ResultDraft>;
   /** 结果公示开关落库（2026-11-26 用户裁决：发布结果公告时写入，key＝标的编号） */
   resultNoticeOpts?: Record<string, ResultNoticeOpt>;
+  /** 2026-12-21 C-100 自动延期公告轮次（每轮留存，展示仅取最近一次），key＝标的编号 */
+  delayNotices?: Record<string, DelayRound[]>;
   [key: string]: any;
 }
 
@@ -207,7 +227,7 @@ const DEFAULT_QUALS = ['营业执照副本（三证合一）', '法定代表人�
 
 /** 演示数据版本：seed 的标的组合调整即递增 */
 /* C-89（2026-11-10）：同一项目统一交易设置（竞价方式 / 时间 / 成交规则 / 保证金缴纳方式），各项目内标的状态按统一时间线重排 */
-const SEED_VERSION = 19; /* 19：新增「已结束·一次性报价」批次 FZ-2026-018 与「倒计时竞价（长期挂网）」批次 FZ-2026-019（2026-11-26，公告公示口径、结果信息选项卡与联系方式双卡演示数据） */
+const SEED_VERSION = 20; /* 20：2026-12-21 C-100/C-101 新增「一次性报价·自动延期」批次 FZ-2026-020 与「倒计时竞价·无人报名」批次 FZ-2026-021，并预置 0085 三轮自动延期留存数据 */
 const KEY = 'asset-lease-v4/demo-batch';
 
 /** 竞价记录（竞买号与出价时间随演示时间滚动，落在竞价 / 报价区间内） */
@@ -271,6 +291,11 @@ interface RawTarget {
   quoteEnd?: [number, number];
   /** 倒计时竞价报名倒计时（小时，发布页默认 24） */
   regDuration?: number;
+  /** 2026-12-21 C-100 一次性报价自动延期配置 */
+  autoDelay?: boolean;
+  delayTimeValue?: number;
+  /** 2026-12-21 C-101 演示：倒计时竞价无人报名（0）/ 已报名人数 */
+  signupCount?: number;
 }
 
 function tgt(o: RawTarget): Target {
@@ -345,6 +370,9 @@ function tgt(o: RawTarget): Target {
     t.quoteEnd = fmtDT(rel(o.quoteEnd![0], o.quoteEnd![1]));
   }
   t.regDuration = o.regDuration || 24;
+  t.autoDelay = !!o.autoDelay;
+  t.delayTimeValue = o.delayTimeValue ?? '';
+  t.signupCount = o.signupCount;
   return t;
 }
 
@@ -412,6 +440,12 @@ function listBatch(o: {
     leaseDuration?: number;
     /** 标的发布时间（相对今天偏移天数，负数＝过去）；不传则 tgt 兜底为今天 */
     pub?: number;
+    /** 2026-12-21 C-100/C-101：自动延期配置 / 演示报名人数 / 覆盖报价时间窗（自动延期后演示口径） */
+    autoDelay?: boolean;
+    delayTimeValue?: number;
+    signupCount?: number;
+    quoteStart?: [number, number];
+    quoteEnd?: [number, number];
   }[];
 }): Batch {
   const auction = o.bidMode === 'auction';
@@ -476,7 +510,12 @@ function listBatch(o: {
           imgs: 1,
           views: 128,
           pub: t.pub,
+          autoDelay: !!t.autoDelay,
+          delayTimeValue: t.delayTimeValue,
+          signupCount: t.signupCount,
           ...(win as any),
+          ...(t.quoteStart ? { quoteStart: t.quoteStart } : {}),
+          ...(t.quoteEnd ? { quoteEnd: t.quoteEnd } : {}),
         } as unknown as RawTarget),
       ),
     },
@@ -494,6 +533,8 @@ function seed(): Db {
     return fmtDT(d) + ':00';
   };
   const awDay = (days: number): string => fmtD(rel(days));
+  /* 2026-12-21 C-100：自动延期演示时间点（均为报价截止时点，相对今天偏移） */
+  const qd = (days: number): string => fmtDT(rel(days, 17));
 
   return {
     seedVersion: SEED_VERSION,
@@ -522,6 +563,15 @@ function seed(): Db {
       'XJZC-2026-0019': { showCnt: true, at: awTs(-2, 10, 0) },
       'XJZC-2026-0081': { showCnt: true, at: awTs(-2, 11, 10) },
       'XJZC-2026-0082': { showCnt: true, showRank: true, at: awTs(-2, 11, 15) },
+    },
+    /* 2026-12-21 C-100/C-101：0085（一次性报价·启用自动延期且无人报价）已自动延期 3 轮——
+       每轮延期公告数据留存，相关公告与门户仅展示最近一次（第 3 轮：报价截止由 qd(-2) 顺延至 qd(5)） */
+    delayNotices: {
+      'XJZC-2026-0085': [
+        { round: 1, no: 'YQ-XJZC-2026-0085-1', at: qd(-16), days: 7, from: qd(-16), to: qd(-9) },
+        { round: 2, no: 'YQ-XJZC-2026-0085-2', at: qd(-9), days: 7, from: qd(-9), to: qd(-2) },
+        { round: 3, no: 'YQ-XJZC-2026-0085-3', at: qd(-2), days: 7, from: qd(-2), to: qd(5) },
+      ],
     },
     /* 成交通知书五态演示（C-92）：0019 已领取、0021 待发放、0022 已发放、0023:v1 已作废留痕；
        0020 不预置——走懒演示值（结果公告发布自动创建暂存态的真实演示，REQ-150/103） */
@@ -1927,6 +1977,73 @@ function seed(): Db {
           },
         ],
       }),
+
+      /* 行 22：渝北区回兴街道闲置商业用房处置专场（2026-12-21 C-100/C-101 新增：
+         一次性报价·自动延期演示——0085 启用自动延期、无人报价，已自动延期 3 轮（数据留存仅展示最近一次）；
+         0086 同启用自动延期但已有 2 条报价，不满足「取消长期挂网」门控） */
+      listBatch({
+        groupNo: 'FZ-2026-020',
+        orgType: 'self',
+        projectName: '渝北区回兴街道闲置商业用房处置专场',
+        noticeType: '租售公告',
+        flowMode: 'dispose',
+        bidMode: 'one-time',
+        phase: 'quote',
+        city: '渝北区',
+        district: '回兴街道',
+        address: '兴科大道 88 号',
+        minBidders: 3,
+        targets: [
+          {
+            code: 'XJZC-2026-0085', short: '回兴闲置商业用房',
+            name: '渝北区回兴街道闲置商业用房处置',
+            category: '商铺/写字楼', area: 520, price: 780000, deposit: 40000,
+            status: 'process', statusText: '报价中',
+            pub: -18,
+            autoDelay: true, delayTimeValue: 7,
+            quoteStart: [-18, 9], quoteEnd: [5, 17],
+            records: [],
+          },
+          {
+            code: 'XJZC-2026-0086', short: '回兴闲置库房',
+            name: '渝北区回兴街道闲置库房处置',
+            category: '厂房/仓库', area: 360, price: 420000, deposit: 25000,
+            status: 'process', statusText: '报价中',
+            pub: -18,
+            autoDelay: true, delayTimeValue: 7,
+            quoteStart: [-18, 9], quoteEnd: [5, 17],
+            records: [rec('53', 430000, -9, 10, 15), rec('54', 436000, -7, 11, 40)],
+          },
+        ],
+      }),
+
+      /* 行 23：北碚区歇马街道闲置门面租赁专场（2026-12-21 C-101 新增：
+         在线公开竞价·模式 B 倒计时、报名进行中且无人报名（signupCount=0）——可「取消长期挂网」） */
+      listBatch({
+        groupNo: 'FZ-2026-021',
+        orgType: 'self',
+        projectName: '北碚区歇马街道闲置门面租赁专场',
+        noticeType: '租售公告',
+        flowMode: 'lease',
+        bidMode: 'auction',
+        auctionSubMode: 'countdown',
+        regDuration: 24,
+        phase: 'signup',
+        city: '北碚区',
+        district: '歇马街道',
+        address: '歇马路 36 号',
+        minBidders: 2,
+        targets: [
+          {
+            code: 'XJZC-2026-0087', short: '歇马临街门面',
+            name: '北碚区歇马街道临街门面 2 年租赁权',
+            category: '商铺/写字楼', area: 82, price: 58, deposit: 12000,
+            status: 'process', statusText: '报名中',
+            pub: -2,
+            signupCount: 0,
+          },
+        ],
+      }),
     ],
   };
 }
@@ -2373,6 +2490,8 @@ export const rules = {
   phaseOf(t: Target): Phase {
     const now = Date.now();
     if (t.status === 'ended') return 'ended';
+    /* 2026-12-21 C-101：取消长期挂网后终止自动延期 / 报名倒计时，报名与报价入口不再开放 */
+    if (t.longTermCancelledAt) return 'ended';
     /* 倒计时竞价（长期挂网）：无固定竞价截止，报名入口持续开放（2026-11-26 演示口径） */
     if (t.mode === 'auction' && t.auctionSubMode === 'countdown' && !t.auctionEnd) return 'signup';
     if (!rules.hasSignup(t.mode)) {
@@ -2431,6 +2550,8 @@ export interface TargetView {
   flowText: string;
   /** 发布项目编号（同批次标的同号；暂存 / 待发布批次为空） */
   groupNo: string;
+  /** 批次级项目名称（透传自 Batch.projectName，豆腐块「项目名称 · 项目号」用，C-104） */
+  projectName: string;
   /** 标的级公告（REQ-V4-03：公告名称默认＝标的名称） */
   noticeName: string;
   noticeType: string;
@@ -2538,6 +2659,13 @@ export interface TargetView {
   quoteMinutes: number;
   /** 延时周期（分钟，默认 5） */
   delayCycle: number;
+  /** 2026-12-21 C-100 一次性报价自动延期配置（默认否；延期天数正整数、无上限） */
+  autoDelay: boolean;
+  delayTimeValue: number;
+  /** 2026-12-21 C-101 演示：倒计时竞价报名人数（无人报名＝0；缺省演示池 6 家） */
+  signupCount: number;
+  /** 2026-12-21 C-101 已取消长期挂网（终止自动延期 / 报名倒计时） */
+  longTermCancelled: boolean;
 }
 
 /** 门户展示四态文案（2026-11-10 口径）：已结束＝项目已发布结果公告；报名/报价截止按竞价方式区分；管理端走 rawStatusText */
@@ -2577,7 +2705,11 @@ function view(i?: number, gIdx?: number): TargetView {
   }
   /* 结束文案写明结束环节（2026-11-11 用户口径）：在线公开竞价＝结束竞拍，一次性 / 综合评分＝结束报价；
      「报名截止、竞价未开始」阶段有「距竞价开始」倒计时，不落到本文案 */
-  const endText = countdownMode
+  const endText = t.longTermCancelledAt
+    ? isAuction
+      ? '已取消长期挂网：报名倒计时已终止'
+      : '已取消长期挂网：自动延期已终止'
+    : countdownMode
     ? '长期挂网中：无人参与则不设截止时间'
     : !cd
     ? '已于 ' + end + (isAuction ? ' 结束竞拍' : ' 结束报价')
@@ -2599,7 +2731,11 @@ function view(i?: number, gIdx?: number): TargetView {
   const resultPublished = t.noticeType === '结果公告';
   let dispStatus: PortalDispStatus;
   let dispStatusText: string;
-  if (!isNaN(dispStartMs) && nowMs < dispStartMs) {
+  if (t.longTermCancelledAt && !resultPublished) {
+    /* 2026-12-21 C-101：取消长期挂网后展示为已终止（不再重新开放报名 / 报价） */
+    dispStatus = 'closed';
+    dispStatusText = '取消长期挂网';
+  } else if (!isNaN(dispStartMs) && nowMs < dispStartMs) {
     dispStatus = 'wait';
     dispStatusText = DISP_STATUS_TEXT.wait;
   } else if (!isNaN(dispEndMs) && nowMs >= dispEndMs) {
@@ -2627,6 +2763,7 @@ function view(i?: number, gIdx?: number): TargetView {
     flowMode: p.flowMode,
     flowText: rules.flowText[p.flowMode],
     groupNo: p.groupNo || '',
+    projectName: p.projectName || '',
     noticeName: t.noticeName || t.name,
     noticeType: t.noticeType || '租售公告',
     lessor: p.lessor,
@@ -2775,6 +2912,10 @@ function view(i?: number, gIdx?: number): TargetView {
     quoteMinutes: Number(t.quoteMinutes ?? 0) || 0,
     delayCycle: Number(t.delayCycle) || 5,
     priorityRight: !!t.priorityRight,
+    autoDelay: !!t.autoDelay,
+    delayTimeValue: Number(t.delayTimeValue) || 0,
+    signupCount: t.signupCount == null ? 6 : t.signupCount,
+    longTermCancelled: !!t.longTermCancelledAt,
   };
 }
 
@@ -2839,16 +2980,48 @@ export const batch = {
    ========================================================= */
 
 /** 相关公告条目（2026-11-10 用户口径：同一项目的公告，替代 v2「其他项目公告」语义）
- *  kind：listing＝挂牌公告（正文 noticeBody）；change＝变更 / 补遗公告（正文为变更对照式）；
- *  2026-11-26 用户裁决：取消「标的结果公告」独立条目——标的结果信息以标的详情「结果信息」
- *  选项卡展示，相关公告主条目恒为该标的的租售公告；项目结果公告（projectResult）保留 */
+ *  kind：listing＝标的租售公告（正文 noticeBody）；change＝变更 / 补遗公告（正文为变更对照式）；
+ *  projectListing＝项目级租售公告（2026-12-21 C-103：随批次发布自动生成、恒在，正文＝各标的一览表）；
+ *  projectResult＝项目结果公告（发布后才显示）；
+ *  2026-11-26 用户裁决：取消「标的结果公告」独立条目——标的结果信息以标的详情「结果信息」选项卡展示 */
 export interface RelatedNotice {
   nIdx: number;
-  kind: 'listing' | 'change' | 'projectResult';
+  kind: 'listing' | 'change' | 'projectListing' | 'projectResult';
   type: string;
   title: string;
   date: string;
+  /** 2026-12-21 C-100：自动延期公告条目附带最近一轮延期信息（供公告详情渲染延期模板） */
+  delay?: DelayRound;
 }
+
+/* =========================================================
+   2026-12-21 C-100 自动延期公告轮次（数据表每轮留存，
+   相关公告与门户仅展示最近一次）
+   ========================================================= */
+export const delayNotices = {
+  list(pIdx: number, tIdx: number): DelayRound[] {
+    const t = db().batches[pIdx]?.targets[tIdx];
+    if (!t) return [];
+    return db().delayNotices?.[t.code] || [];
+  },
+  latest(pIdx: number, tIdx: number): DelayRound | null {
+    const arr = this.list(pIdx, tIdx);
+    return arr.length ? arr[arr.length - 1] : null;
+  },
+  add(pIdx: number, tIdx: number, r: Omit<DelayRound, 'round' | 'no'>): DelayRound {
+    const d = db();
+    const t = d.batches[pIdx]?.targets[tIdx];
+    if (!t) throw new Error('标的不存在');
+    d.delayNotices = d.delayNotices || {};
+    const arr = d.delayNotices[t.code] || [];
+    const round = arr.length + 1;
+    const row: DelayRound = { ...r, round, no: 'YQ-' + t.code + '-' + round };
+    arr.push(row);
+    d.delayNotices[t.code] = arr;
+    write(d);
+    return row;
+  },
+};
 
 export const batches = {
   list(): Batch[] {
@@ -2898,8 +3071,10 @@ export const batches = {
     });
     return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   },
-  /** 相关公告＝该标的已发布的公告（挂牌 + 补遗 / 延期 / 变更 / 取消 + 项目结果公告），按发布时间倒序；
-   *  挂牌公告来自标的字段；补遗页发布的公告原型不落库，变更公告用确定性演示数据 */
+  /** 相关公告＝该标的已发布的公告（挂牌 + 补遗 / 延期 / 变更 / 取消 + 项目级租售公告 + 项目结果公告），按发布时间倒序；
+   *  挂牌公告来自标的字段；补遗页发布的公告原型不落库，变更公告用确定性演示数据；
+   *  2026-12-21 C-103：标的详情相关公告增加「项目级租售公告」（随批次发布自动生成、恒在）与
+   *  「项目级结果公告」（发布后才显示）两条项目级链接 */
   relatedNotices(gIdx: number, tIdx: number): RelatedNotice[] {
     const d = db();
     const p = d.batches[gIdx] || d.batches[0];
@@ -2907,7 +3082,15 @@ export const batches = {
     if (!p || !t) return [];
     /* 2026-11-26 用户裁决：不再有「标的结果公告」——主条目恒为该标的的租售公告 */
     const mainDate = String(t.pub || p.publishTime || '').slice(0, 10);
+    const projectTitle = p.projectName || t.name;
+    /* 2026-12-21 C-103：项目级租售公告随批次发布自动生成（恒在），正文＝各标的一览表 */
     const list: Omit<RelatedNotice, 'nIdx'>[] = [
+      {
+        kind: 'projectListing',
+        type: '项目租售公告',
+        title: '「' + projectTitle + '」租售公告',
+        date: mainDate,
+      },
       {
         kind: 'listing',
         type: '租售公告',
@@ -2924,18 +3107,36 @@ export const batches = {
         date: '2026-10-12',
       });
     }
+    /* 2026-12-21 C-100/C-101：自动延期公告复用变更公告类型、标题前缀 [延期]；
+       每轮数据均留存（delayNotices），相关公告与门户仅展示最近一次 */
+    const latestDelay = delayNotices.latest(gIdx, tIdx);
+    if (latestDelay) {
+      list.push({
+        kind: 'change',
+        type: '变更公告',
+        title: '[延期] ' + (t.noticeName || t.name) + '延期公告（第 ' + latestDelay.round + ' 轮）',
+        date: latestDelay.at.slice(0, 10),
+        delay: latestDelay,
+      });
+    }
     /* 2026-11-24 用户裁决：项目已发布结果公告（组内任一标的为结果公告 / 全组自动定标已自动发布
-       流标公告）→ 相关公告追加「项目结果公告」条目 */
+       流标公告）→ 相关公告追加「项目结果公告」条目（2026-12-21 C-103：发布后才显示） */
     if (p.targets.some((x) => x.noticeType === '结果公告') || failNotices.has(gIdx)) {
       list.push({
         kind: 'projectResult',
         type: '项目结果公告',
-        title: '「' + (p.projectName || t.name) + '」项目结果公告',
+        title: '「' + projectTitle + '」项目结果公告',
         date: mainDate,
       });
     }
+    /* 排序：项目租售公告(projectListing)置顶 → 标的租售公告(listing) → 变更 → 项目结果公告 */
     return list
-      .sort((a, b) => (a.kind === 'listing' ? -1 : b.kind === 'listing' ? 1 : a.date < b.date ? 1 : -1))
+      .sort((a, b) => {
+        const rank = (k: string) => (k === 'projectListing' ? 0 : k === 'listing' ? 1 : 2);
+        const ra = rank(a.kind), rb = rank(b.kind);
+        if (ra !== rb) return ra - rb;
+        return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+      })
       .map((n, nIdx) => ({ ...n, nIdx }));
   },
 };
@@ -3213,6 +3414,8 @@ export interface OpenResult {
   submittedToClient?: boolean;
   /** 系统自动定标标记（2026-11-24 用户裁决：非长期挂网且参与人数不足的标的，系统自动完成定标） */
   autoDone?: boolean;
+  /** 2026-12-21 C-101：执行方「取消长期挂网」出具的结果（废标 / 流标；结果公告正文含取消长期挂网说明） */
+  cancelLongTerm?: boolean;
 }
 
 /** 演示竞买方池：竞买方 / 联系人 / 电话逐字取自 v2 open-result.html 报价表 */
@@ -3357,6 +3560,8 @@ export function autoFinalize(pIdx: number): { done: number; publishedFail: boole
     const count = openQuotes(pIdx, i).length;
     const min = v.bidMode === 'auction' ? 1 : t.minBidders;
     const longTerm = v.bidMode === 'auction' && t.auctionSubMode === 'countdown';
+    /* 2026-12-21 C-100：一次性报价启用自动延期且未取消长期挂网的标的，人数不足时走自动延期，不参与自动废标 */
+    if (v.bidMode === 'one-time' && t.autoDelay && !t.longTermCancelledAt) return;
     if (!longTerm && count < min) {
       openResults.save(pIdx, i, {
         status: '流标',
@@ -3382,6 +3587,94 @@ export function autoFinalize(pIdx: number): { done: number; publishedFail: boole
     publishedFail = true;
   }
   return { done, publishedFail };
+}
+
+/* =========================================================
+   2026-12-21 C-100 一次性报价 · 自动延期（REQ-26B~26E / SCN-10 / AC-68~72）
+   ——标的级配置 autoDelay + delayTimeValue（天，正整数、无上限）；
+   ——报价截止时参与人数不足且启用自动延期（未取消长期挂网）→ 自动发布 [延期] 公告、
+     报价截止顺延 N 天、重新开放报价、保留原报价数据、不执行自动废标；
+   ——同一截止时点幂等；每轮延期公告数据留存，展示层仅展示最近一次。
+   ========================================================= */
+
+/** 自动延期检查（幂等）：挂载项目列表 / 打开确认页时触发；返回本次新增延期轮数 */
+export function autoDelayCheck(pIdx: number): { delayed: number; rounds: string[] } {
+  const d = db();
+  const p = d.batches[pIdx];
+  if (!p) return { delayed: 0, rounds: [] };
+  let delayed = 0;
+  const rounds: string[] = [];
+  p.targets.forEach((t, i) => {
+    if (t.mode !== 'one-time' || !t.autoDelay || t.longTermCancelledAt) return;
+    if (openResults.saved(pIdx, i)) return;
+    const endMs = t.quoteEnd ? new Date(String(t.quoteEnd).replace(' ', 'T')).getTime() : NaN;
+    if (isNaN(endMs) || Date.now() < endMs) return;
+    const count = openQuotes(pIdx, i).length;
+    if (count >= (t.minBidders || 3)) return; // 人数满足 → 照常截止
+    const days = Number(t.delayTimeValue);
+    if (!(Number.isInteger(days) && days > 0)) return; // 非法配置不触发（保存时已拦截）
+    const arr = d.delayNotices?.[t.code] || [];
+    const last = arr.length ? arr[arr.length - 1] : null;
+    if (last && last.from === t.quoteEnd) return; // 同一截止时点幂等
+    const to = fmtDT(new Date(endMs + days * 86400000));
+    const at = nowStamp();
+    const round = arr.length + 1;
+    const row: DelayRound = {
+      round,
+      no: 'YQ-' + t.code + '-' + round,
+      at,
+      days,
+      from: t.quoteEnd,
+      to,
+    };
+    arr.push(row);
+    d.delayNotices = { ...(d.delayNotices || {}), [t.code]: arr };
+    t.quoteEnd = to; // 顺延报价截止时间，重新开放报价（原报价数据保留）
+    delayed++;
+    rounds.push(row.no);
+  });
+  if (delayed) write(d);
+  return { delayed, rounds };
+}
+
+/** C-101 取消长期挂网门控：仅两类情形可执行，其余不展示入口 */
+export function canCancelLongTerm(pIdx: number, tIdx: number): { ok: boolean; reason: string } {
+  const t = db().batches[pIdx]?.targets[tIdx];
+  if (!t) return { ok: false, reason: '标的不存在' };
+  if (t.longTermCancelledAt) return { ok: false, reason: '已取消长期挂网' };
+  if (t.noticeType === '结果公告' || openResults.saved(pIdx, tIdx)) {
+    return { ok: false, reason: '该标的已出具结果' };
+  }
+  if (t.mode === 'one-time') {
+    if (!t.autoDelay) return { ok: false, reason: '仅启用自动延期的一次性报价标的可取消长期挂网' };
+    if (openQuotes(pIdx, tIdx).length > 0) return { ok: false, reason: '当前已有有效报价，不可取消长期挂网' };
+    return { ok: true, reason: '' };
+  }
+  if (t.mode === 'auction') {
+    if (t.auctionSubMode !== 'countdown') return { ok: false, reason: '仅在线公开竞价模式 B（倒计时）可取消长期挂网' };
+    if (rules.phaseOf(t) !== 'signup') return { ok: false, reason: '仅报名进行中可取消长期挂网' };
+    const signups = t.signupCount == null ? 6 : t.signupCount;
+    if (signups > 0) return { ok: false, reason: '当前已有竞买方报名，不可取消长期挂网' };
+    return { ok: true, reason: '' };
+  }
+  return { ok: false, reason: '' };
+}
+
+/** C-101 取消长期挂网：终止自动延期 / 报名倒计时（入口不再开放），按废标（报价类）/ 流标（竞价类）落结果 */
+export function cancelLongTerm(pIdx: number, tIdx: number): OpenResult | null {
+  if (!canCancelLongTerm(pIdx, tIdx).ok) return null;
+  const d = db();
+  const t = d.batches[pIdx].targets[tIdx];
+  const at = nowStamp();
+  t.longTermCancelledAt = at;
+  write(d);
+  const auction = t.mode === 'auction';
+  return openResults.save(pIdx, tIdx, {
+    status: auction ? '流标' : '废标',
+    at,
+    cancelLongTerm: true,
+    resultDesc: '取消长期挂网：' + (auction ? '报名倒计时终止，按流标处理。' : '自动延期终止，按废标处理。'),
+  });
 }
 
 /* =========================================================
@@ -3497,8 +3790,14 @@ export function resultCardStates(
     else if (result?.status === '流标') st = { kind: 'fail', result };
     /* 未确认：总线无报价记录 → 自动废标演示态（对齐 v2 result-notice 标的 2；
        启用评审标的的 openQuotes 会回退 reviews 演示行，故以报价记录为准；
-       2026-11-24：倒计时竞价（长期挂网）无人报价不自动定标，显示为待确认） */
-    else if (tCount === 0 && !(v.bidMode === 'auction' && t.auctionSubMode === 'countdown')) st = { kind: 'auto', count: 0, min };
+       2026-11-24：倒计时竞价（长期挂网）无人报价不自动定标，显示为待确认；
+       2026-12-21 C-100：一次性报价启用自动延期且未取消长期挂网的标的，不自动废标，显示为待确认） */
+    else if (
+      tCount === 0 &&
+      !(v.bidMode === 'auction' && t.auctionSubMode === 'countdown') &&
+      !(v.bidMode === 'one-time' && t.autoDelay && !t.longTermCancelledAt)
+    )
+      st = { kind: 'auto', count: 0, min };
     else st = { kind: 'unset', quotes };
     return { v, st, min, tCount };
   });
@@ -3589,10 +3888,19 @@ export function resultProjectBodyHtml(gIdx: number): string {
     '<thead><tr>' +
     ['标的编号', '标的名称', '竞价方式', '采购结果', '成交竞买方', '成交金额'].map((s) => '<th style="background:#fafafa;font-weight:600">' + s + '</th>').join('') +
     '</tr></thead><tbody>';
+  let hasCancelLT = false;
   resultCardStates(gIdx).forEach((c) => {
     const st = c.st;
+    /* 2026-12-21 C-101：取消长期挂网按废标（报价类）/ 流标（竞价类）出具，项目级一览表标注口径 */
+    const cancelled = (st.kind === 'reject' || st.kind === 'fail') && !!st.result.cancelLongTerm;
+    if (cancelled) hasCancelLT = true;
     const kind =
-      st.kind === 'win' ? '成交' : st.kind === 'reject' ? '废标' : st.kind === 'fail' ? '流标' : st.kind === 'auto' ? '废标（参与人数不足）' : '待确认';
+      st.kind === 'win' ? '成交'
+      : cancelled ? st.result.status + '（取消长期挂网）'
+      : st.kind === 'reject' ? '废标'
+      : st.kind === 'fail' ? '流标'
+      : st.kind === 'auto' ? '废标（参与人数不足）'
+      : '待确认';
     h +=
       '<tr><td>' + c.v.code + '</td><td>' + c.v.name + '</td><td>' + c.v.bidText + '</td><td>' + kind + '</td><td>' +
       (st.kind === 'win' ? st.result.buyer || '—' : '—') + '</td><td>' +
@@ -3600,9 +3908,43 @@ export function resultProjectBodyHtml(gIdx: number): string {
       '</td></tr>';
   });
   h += '</tbody></table>';
+  if (hasCancelLT) {
+    h += '<p style="margin:8px 0 0">说明：标注「取消长期挂网」的标的，系因无人报价（报名），执行方终止自动延期 / 报名倒计时后，按废标（报价类）/ 流标（竞价类）处理。</p>';
+  }
   /* 项目执行方 / 联系人 / 联系方式（2026-11-26 用户裁决：显示在标的结果一览表下方，一行一条，
      标题加粗、字重与一览表表头一致） */
   h += '<p style="margin:12px 0 0"><span style="font-weight:600">项目执行方：</span>' + (p.execOrg || '—') + '</p>';
+  h += '<p style="margin:4px 0 0"><span style="font-weight:600">联系人：</span>' + (ct[0] || '—') + '</p>';
+  h += '<p style="margin:4px 0 0"><span style="font-weight:600">联系方式：</span>' + (ct.slice(1).join(' ') || '—') + '</p>';
+  return h;
+}
+
+/** 项目级（批次级）汇总租售公告正文（2026-12-21 C-103 用户裁决：随批次发布自动生成）：
+ *  项目名称 / 编号 / 发布日期 + 各标的一览表（标的编号 / 标的名称 / 竞价方式 / 租赁或处置条件等）；
+ *  与项目级结果公告（resultProjectBodyHtml）同类汇总表口径，仅正文内容不同 */
+export function projectListingBodyHtml(gIdx: number): string {
+  const p = db().batches[gIdx] || db().batches[0];
+  if (!p) return '<p>暂无公告正文内容。</p>';
+  const ct = String(p.contact || '').trim().split(/\s+/);
+  let h =
+    '<p>项目名称：' + (p.projectName || '—') + '　　项目编号：' + (p.groupNo || '—') +
+    '　　公告发布日期：' + (String(p.publishTime || '').slice(0, 10) || '以实际发布时间为准') + '</p>' +
+    '<p>现将本项目各标的公开租售信息汇总公告如下：</p>' +
+    '<table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse">' +
+    '<thead><tr>' +
+    ['标的编号', '标的名称', '流转方式', '竞价方式', '租赁 / 处置条件', '起始价'].map((s) => '<th style="background:#fafafa;font-weight:600">' + s + '</th>').join('') +
+    '</tr></thead><tbody>';
+  p.targets.forEach((t, ti) => {
+    const v = view(ti, gIdx);
+    const cond = v.flowMode === 'lease'
+      ? (v.monthRentText || v.priceText || '—') + '；租赁时长 ' + (v.leaseMonths || '—') + ' 个月'
+      : (v.area != null && String(v.area) !== '' ? '面积 ' + v.area + ' ㎡' : '—');
+    h +=
+      '<tr><td>' + v.code + '</td><td>' + v.name + '</td><td>' + v.flowText + '</td><td>' + v.bidText +
+      '</td><td>' + cond + '</td><td>' + (v.priceText || '—') + '</td></tr>';
+  });
+  h += '</tbody></table>';
+  h += '<p style="margin:12px 0 0"><span style="font-weight:600">租售执行方：</span>' + (p.execOrg || '—') + '</p>';
   h += '<p style="margin:4px 0 0"><span style="font-weight:600">联系人：</span>' + (ct[0] || '—') + '</p>';
   h += '<p style="margin:4px 0 0"><span style="font-weight:600">联系方式：</span>' + (ct.slice(1).join(' ') || '—') + '</p>';
   return h;
@@ -3687,7 +4029,9 @@ export function resultBodyHtml(v0: TargetView, opt?: { showRank?: boolean; showC
     h += row('成交金额', amt(st.result.amt));
   } else if (st && (st.kind === 'reject' || st.kind === 'fail')) {
     h += row('采购结果', st.result.status);
-    h += row('说明', '该标的' + st.result.status + '，不展示成交方与成交金额。');
+    h += row('说明', st.result.cancelLongTerm
+      ? '该标的因取消长期挂网，按' + st.result.status + '处理，不展示成交方与成交金额。'
+      : '该标的' + st.result.status + '，不展示成交方与成交金额。');
   } else if (st?.kind === 'auto') {
     h += row('采购结果', '废标（参与人数不足，自动）');
     h += row('参与人数', opt?.hideCnt ? '不显示（C-51）' : st.count + ' 家，不足要求最少 ' + st.min + ' 家');

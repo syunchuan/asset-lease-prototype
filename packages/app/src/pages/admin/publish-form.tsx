@@ -107,6 +107,9 @@ export function blankTarget(): Target {
     priceIncrement: 500,
     quoteStart: '',
     quoteEnd: '',
+    /* 2026-12-21 C-100 一次性报价自动延期配置（默认否；启用时延期天数必填正整数、无上限） */
+    autoDelay: false,
+    delayTimeValue: '',
     auctionEnd: '',
     quoteTimeMode: 'pub_notice',
     evaluation: 'no',
@@ -1129,11 +1132,46 @@ function QuoteTimeFields({ t, onChange, disabled, scoreLock, errs, errBase }: Ti
           onChange={(e) => onChange({ quoteEnd: e.target.value })}
         />
       </FormItem>
+      {/* 2026-12-21 C-100 一次性报价·自动延期标的级配置（与时间设置同区；在线公开竞价不提供） */}
+      <FormItem
+        label="是否启用自动延期"
+        disabled={disabled}
+        help="启用自动延期后，如项目流标，项目将根据延期时间值自动延期"
+      >
+        <Switch
+          checked={!!t.autoDelay}
+          disabled={disabled}
+          onChange={(v) => onChange({ autoDelay: v })}
+        />
+      </FormItem>
+      {t.autoDelay && (
+        <FormItem
+          label="延期时间（天）"
+          required
+          disabled={disabled}
+          help="正整数、无上限；报价截止时参与人数不足则自动延期相应天数并重新开放报价，原报价数据保留"
+          {...fe(errs, errBase, 'delayTimeValue')}
+        >
+          <InputNumber
+            style={{ width: 200 }}
+            value={t.delayTimeValue === '' || t.delayTimeValue == null ? null : Number(t.delayTimeValue)}
+            disabled={disabled}
+            placeholder="请输入延期天数"
+            onChange={(v) => onChange({ delayTimeValue: v == null ? '' : v })}
+          />
+        </FormItem>
+      )}
       <Alert
         type="info"
         showIcon
         style={{ marginLeft: 160, maxWidth: 720, marginBottom: 12 }}
-        message={<>建议公示期不少于 <b>7 日</b>；报价截止到点自动截止。</>}
+        message={
+          t.autoDelay ? (
+            <>已启用自动延期：报价截止时参与人数不足将自动延期 <b>{t.delayTimeValue || '—'}</b> 天并重新开放报价（不自动废标）；每轮延期公告留存、仅展示最近一次。</>
+          ) : (
+            <>建议公示期不少于 <b>7 日</b>；报价截止到点自动截止，未启用自动延期时参与人数不足将自动废标。</>
+          )
+        }
       />
     </>
   );

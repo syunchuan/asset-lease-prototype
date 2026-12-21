@@ -77,6 +77,9 @@ export function ResultNoticePage() {
   /* ---------- 项目级派生（2026-11-24 D-24 双粒度） ---------- */
   /** 项目内全部标的结果卡片（项目级公告汇总 / 标的切换选择器共用） */
   const cards = p ? resultCardStates(pIdx) : [];
+  /* 2026-12-21 C-106：区分尚未单独发布结果的标的（随项目级发布一并发布）与已单独发布的标的（保留原设置不覆盖） */
+  const pendingNoticeCards = cards.filter((c) => !resultNoticeOpts.get(pIdx, c.v.idx));
+  const publishedNoticeCards = cards.filter((c) => !!resultNoticeOpts.get(pIdx, c.v.idx));
   /** 项目名称展示值（D-15 批次级项目名称优先） */
   const projName = p ? String(p.projectName || p.targets[0]?.name || groupNo || '') : '';
   /** 执行方联系串「姓名　电话」（全角空格分隔，与 resultBodyHtml 联系方式区同口径） */
@@ -117,7 +120,18 @@ export function ResultNoticePage() {
   /* 双粒度切换（D-24）：project＝项目级（汇总所有标的），target＝标的级（逐标的，原口径）；
      结果变更公告按标的发起，不提供粒度切换（isChange 在下方声明，切换器渲染处判断）。
      有暂存草稿时按草稿恢复（2026-11-26 用户裁决） */
-  const [scope, setScope] = useState<'project' | 'target'>(draft?.scope === 'target' ? 'target' : 'project');
+  /* 2026-12-21 C-101/C-106：显式 scope 查询参数优先——确认完成进入/取消长期挂网默认目标粒度（scope=target），
+     项目列表「发布结果公告」默认项目粒度（scope=project）；无显式 scope 时再按草稿恢复 */
+  const scopeParam = sp.get('scope');
+  const [scope, setScope] = useState<'project' | 'target'>(
+    scopeParam === 'target'
+      ? 'target'
+      : scopeParam === 'project'
+        ? 'project'
+        : draft?.scope === 'target'
+          ? 'target'
+          : 'project',
+  );
 
   /* 本标的结果状态（domain 统一派生；14.3 预览按标的情况自动生成） */
   const card = resultCardStates(pIdx).find((c) => c.v.idx === view?.idx) || null;
@@ -201,18 +215,21 @@ export function ResultNoticePage() {
       return;
     }
     if (scope === 'project') {
-      /* Implements: [D-24②] 项目级结果公告发布：一次发布覆盖项目下所有标的，
-         逐成交标的触发结算并自动创建暂存成交通知书（REQ-103 / C-90）；
-         2026-11-26 用户裁决：公示开关随发布逐标的落库（门户「结果信息」选项卡据此渲染） */
+      /* Implements: [D-24②][C-106] 项目级结果公告发布：仅对尚未单独发布结果的标的按本页当前公示设置
+         一并发布并逐成交标的创建暂存成交通知书（REQ-103 / C-90）；已单独发布的标的保留原公示设置不覆盖 */
       let n = 0;
-      for (const c of cards) {
+      for (const c of pendingNoticeCards) {
         resultNoticeOpts.save(pIdx, c.v.idx, { showRank, showCnt, hideCnt, at: nowStamp() });
         if (c.st.kind === 'win') n += awards.createForBatch(pIdx, c.v.idx);
       }
+      const kept = publishedNoticeCards.length;
       message.success(
-        '项目级结果公告发布成功：覆盖项目下 ' + cards.length + ' 个标的' +
-          (n > 0 ? '、自动创建 ' + n + ' 张成交通知书（暂存，见《中标通知书管理》）' : '') +
-          '，不生成合同',
+        pendingNoticeCards.length > 0
+          ? '项目级结果公告发布成功：已一并发布项目下 ' + pendingNoticeCards.length + ' 个尚未发布结果的标的' +
+              (kept > 0 ? '；已单独发布的 ' + kept + ' 个标的保留原公示设置、不覆盖' : '') +
+              (n > 0 ? '；自动创建 ' + n + ' 张成交通知书（暂存，见《中标通知书管理》）' : '') +
+              '，不生成合同'
+          : '项目级结果公告发布成功：项目下全部 ' + cards.length + ' 个标的均已单独发布结果公告，保留各自原公示设置、不覆盖，不生成合同',
       );
       setTimeout(() => openTab('/admin/project-detail?no=' + no), 600);
       return;
@@ -546,13 +563,18 @@ export function ResultNoticePage() {
                     code: c.v.code,
                     name: c.v.name,
                     bid: c.v.bidText,
+                    /* 2026-12-21 C-101：取消长期挂网按废标（报价类）/ 流标（竞价类）出具并标注口径 */
                     result:
                       st.kind === 'win'
                         ? '成交'
                         : st.kind === 'reject'
-                          ? '废标'
+                          ? st.result.cancelLongTerm
+                            ? '废标（取消长期挂网）'
+                            : '废标'
                           : st.kind === 'fail'
-                            ? '流标'
+                            ? st.result.cancelLongTerm
+                              ? '流标（取消长期挂网）'
+                              : '流标'
                             : st.kind === 'auto'
                               ? '废标（参与人数不足）'
                               : '待确认',
@@ -579,6 +601,15 @@ export function ResultNoticePage() {
                   { title: '成交金额', dataIndex: 'amt', width: 160 },
                 ]}
               />
+              {/* 2026-12-21 C-101：项目级结果公告正文对「取消长期挂网」作出说明 */}
+              {cards.some(
+                (c) =>
+                  (c.st.kind === 'reject' || c.st.kind === 'fail') && !!c.st.result.cancelLongTerm,
+              ) && (
+                <p style={{ margin: '10px 0 0', fontSize: 14 }}>
+                  说明：标注「取消长期挂网」的标的，系因无人报价（报名），执行方终止自动延期 / 报名倒计时后，按废标（报价类）/ 流标（竞价类）处理。
+                </p>
+              )}
               {/* 项目执行方 / 联系人 / 联系方式（2026-11-26 用户裁决：标的结果列表下方，一行一条，
                   标题加粗、字重与一览表表头一致） */}
               <div style={{ marginTop: 12 }}>
@@ -586,6 +617,28 @@ export function ResultNoticePage() {
                 <p style={{ margin: 0 }}><span style={{ fontWeight: 600 }}>联系人：</span>{execContact[0] || '—'}</p>
                 <p style={{ margin: 0 }}><span style={{ fontWeight: 600 }}>联系方式：</span>{execContact.slice(1).join(' ') || '—'}</p>
               </div>
+              {/* 2026-12-21 C-102/C-106：项目级发布将一并发布尚未单独发布结果的标的；已单独发布的保留原设置不覆盖 */}
+              {pendingNoticeCards.length > 0 ? (
+                <div style={{ marginTop: 16, padding: '10px 14px', background: '#FFFBE6', border: '1px solid #FFE58F', borderRadius: 4, fontSize: 13 }}>
+                  <div style={{ fontWeight: 600, marginBottom: 6 }}>
+                    以下 {pendingNoticeCards.length} 个标的尚未单独发布结果公告，将随本次项目级结果公告一并发布（采用本页当前公示设置）：
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {pendingNoticeCards.map((c) => (
+                      <span key={c.v.code}>{c.v.code}　{c.v.name}</span>
+                    ))}
+                  </div>
+                  {publishedNoticeCards.length > 0 && (
+                    <div style={{ marginTop: 8, color: 'rgba(0,0,0,.65)' }}>
+                      已单独发布的 {publishedNoticeCards.length} 个标的保留其原公示设置，不会被本次发布覆盖。
+                    </div>
+                  )}
+                </div>
+              ) : publishedNoticeCards.length > 0 ? (
+                <div style={{ marginTop: 16, padding: '10px 14px', background: '#F6FFED', border: '1px solid #B7EB8F', borderRadius: 4, fontSize: 13 }}>
+                  项目下全部 {cards.length} 个标的均已单独发布结果公告：本次项目级发布不会覆盖各标的原公示设置。
+                </div>
+              ) : null}
             </div>
           </div>
         </div>

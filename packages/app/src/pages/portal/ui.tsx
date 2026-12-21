@@ -163,6 +163,8 @@ export function CardPrice({ value, unit }: { value: number | string; unit: strin
    细分类型 key 保留兼容公告详情等仍展示原值的位置。 ---------- */
 const NOTICE_TYPE_STYLES: Record<string, { background: string; color: string }> = {
   租售公告: { background: '#EAF2FE', color: '#3A7BD5' },
+  /* 2026-12-21 C-103：项目级租售公告（随批次发布自动生成） */
+  项目租售公告: { background: '#EAF2FE', color: '#3A7BD5' },
   公开竞价公告: { background: '#EAF2FE', color: '#3A7BD5' },
   挂牌公告: { background: '#EAF2FE', color: '#3A7BD5' },
   变更公告: { background: '#FFF7E6', color: '#D46B08' },

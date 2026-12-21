@@ -114,14 +114,16 @@ const FILE_NAMES: Record<string, { names: string[]; size: string }> = {
 /** 响应文件演示文件名（无分册清单，竞买方自命名） */
 const RESP_NAMES = ['响应文件.pdf', '响应文件-盖章件.pdf', '扫描全能王 2026-10-05 15.20.pdf'];
 
-/** 报名演示数据源（项目详情「报名情况 / 报名明细」与资格预审页共用，保证口径一致） */
-export function makeSignups(tIdx: number, responseRequired = false): SignupRow[] {
+/** 报名演示数据源（项目详情「报名情况 / 报名明细」与资格预审页共用，保证口径一致）
+ *  2026-12-21 C-101：count 缺省 6 家；无人报名标的传 0（取消长期挂网门控演示） */
+export function makeSignups(tIdx: number, responseRequired = false, count = 6): SignupRow[] {
   const start = (tIdx * 2) % BUYER_POOL.length;
   /* 响应文件是否必传取标的级配置 `responseRequired`（REQ-V4-04；在线公开竞价恒为否） */
   const respReq = responseRequired;
+  const n = Math.max(0, Math.min(count, BUYER_POOL.length));
   /* 每个标的保留一条「必传项缺失」记录，供审核页红字提示演示 */
   let missingShown = false;
-  return Array.from({ length: 6 }, (_, i) => {
+  return Array.from({ length: n }, (_, i) => {
     const b = BUYER_POOL[(start + i) % BUYER_POOL.length];
     const status = STATUS_CYCLE[(i + tIdx) % STATUS_CYCLE.length];
     const files: SignupFile[] = SIGNUP_REQUIRE_ITEMS[b.kind]
@@ -198,9 +200,12 @@ export function RegistrationPage() {
 
   /* 每个标的的报名数据（本地演示，操作后实时变更） */
   const [data, setData] = useState<Record<number, SignupRow[]>>({});
-  const signups = useMemo(() => data[tIdx] || makeSignups(tIdx, view.responseRequired), [data, tIdx, view.responseRequired]);
+  const signups = useMemo(
+    () => data[tIdx] || makeSignups(tIdx, view.responseRequired, view.signupCount),
+    [data, tIdx, view.responseRequired, view.signupCount],
+  );
   const patch = (fn: (rows: SignupRow[]) => SignupRow[]) =>
-    setData((d) => ({ ...d, [tIdx]: fn(d[tIdx] || makeSignups(tIdx, view.responseRequired)) }));
+    setData((d) => ({ ...d, [tIdx]: fn(d[tIdx] || makeSignups(tIdx, view.responseRequired, view.signupCount)) }));
 
   /* 筛选（点「查询」才生效，与老系统一致） */
   const [kw, setKw] = useState('');

@@ -354,6 +354,37 @@ export const PROJECT_ROWS: DemoRow[] = [
     ],
     status: '报名中', statusCls: 'process',
   },
+  {
+    /* 2026-12-21 C-100/C-101 新增：一次性报价·自动延期演示分组（批次 FZ-2026-020，标的 0085/0086）——
+       0085 启用自动延期且无人报价：已自动延期 3 轮（数据留存、仅展示最近一次延期公告），可「取消长期挂网」；
+       0086 同启用自动延期但已有 2 条报价，不满足「取消长期挂网」门控 */
+    no: 'XJZC-2026-0085', name: '渝北区回兴街道闲置商业用房处置专场',
+    flow: '资产处置', bid: '一次性报价', area: '渝北区',
+    noticeTag: '租售公告', noticeName: '渝北区回兴街道闲置商业用房处置专场租售公告', extra: '标的 2 个', pIdx: 21, targetCount: 2,
+    publish: md(relD(-18, 9)),
+    sort: { publish: iso(relD(-18, 9)), signupEnd: iso(relD(5, 17)), bidStart: iso(relD(-18, 9)) },
+    times: [
+      { k: '报价', v: rng(relD(-18, 9), relD(5, 17)), strong: true },
+      { k: '自动延期', v: '启用（延期 7 天/轮）' },
+      { k: '结果发布', v: '待发布' },
+    ],
+    status: '已发布需求公告', statusCls: 'process',
+  },
+  {
+    /* 2026-12-21 C-101 新增：在线公开竞价·模式 B 倒计时、报名进行中且无人报名演示分组（批次 FZ-2026-021，标的 0087）——
+       可「取消长期挂网」：终止报名倒计时并按流标出具结果 */
+    no: 'XJZC-2026-0087', name: '北碚区歇马街道闲置门面租赁专场',
+    flow: '资产租赁', bid: '在线公开竞价', area: '北碚区',
+    noticeTag: '租售公告', noticeName: '北碚区歇马街道闲置门面租赁专场租售公告', extra: '标的 1 个', pIdx: 22, targetCount: 1,
+    publish: md(relD(-2, 9)),
+    sort: { publish: iso(relD(-2, 9)) },
+    times: [
+      { k: '报名', v: '长期挂网（无人参与则不设截止时间）', strong: true },
+      { k: '报名倒计时', v: '24 小时' },
+      { k: '资格预审时长', v: '24 小时' },
+    ],
+    status: '报名中', statusCls: 'process',
+  },
 ];
 
 /* ---------- 标的行展开层（V4 批次 3：列表行＝标的，REQ-V4-11 / D-3） ---------- */

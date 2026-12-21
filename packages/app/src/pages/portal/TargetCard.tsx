@@ -54,6 +54,15 @@ export function TargetCard({ t, onOpen }: { t: TargetView; onOpen: () => void })
         </div>
       </div>
       <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
+        {/* C-104：标的名称上方浅色小字「项目名称 · 项目号」（取批次级项目名称与 groupNo） */}
+        {(t.projectName || t.groupNo) && (
+          <div
+            style={{ fontSize: 13, color: TEXT2, lineHeight: '18px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            title={[t.projectName, t.groupNo].filter(Boolean).join(' · ')}
+          >
+            {[t.projectName, t.groupNo].filter(Boolean).join(' · ')}
+          </div>
+        )}
         <div
           style={{
             fontSize: 15,

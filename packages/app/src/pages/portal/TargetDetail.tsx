@@ -113,7 +113,6 @@ export function TargetDetailContent({
   const t0: TargetView = views[cur] || views[0];
   const t: TargetView = preview ? Object.assign({}, t0, { status: 'wait' as const, statusText: '即将开始' }) : t0;
   if (!t) return null;
-  const switchCarousel = (dir: number) => onSelect((cur + dir + views.length) % views.length);
 
   const isAuction = t.bidMode === 'auction';
   /* 倒计时竞价（长期挂网）：无固定截止，不显示倒计时条、报名入口持续开放（2026-11-26 公示口径） */
@@ -178,47 +177,16 @@ export function TargetDetailContent({
 
   return (
     <div>
-      {/* 顶部：批次信息 + 同批次标的切换 */}
-      <section style={{ display: 'flex', justifyContent: 'space-between', gap: 24, background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, padding: 24, marginBottom: 20 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
+      {/* 顶部：批次信息（C-104：新增项目名称 / 项目号；其他标的切换改为页面左侧竖列侧边栏） */}
+      <section style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, padding: 24, marginBottom: 20 }}>
+        <div style={{ minWidth: 0 }}>
           <h1 style={{ fontSize: 20, margin: 0 }}>{t.name}</h1>
           <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: 'rgba(0,0,0,.45)' }}>
             <div>发布单位：{proj.lessor}</div>
-            <div>项目编号：{proj.groupNo || '—'}</div>
+            <div>项目名称：{proj.projectName || '—'}</div>
+            <div>项目号：{proj.groupNo || '—'}</div>
             <div>联系方式：{proj.contact || '—'}</div>
           </div>
-        </div>
-        <div style={{ flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8, maxWidth: 660 }}>
-          <span
-            onClick={() => switchCarousel(-1)}
-            title="上一个标的"
-            style={{ flex: '0 0 auto', width: 28, height: 28, border: '1px solid #f0f0f0', background: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 14, color: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          >
-            ‹
-          </span>
-          <div style={{ display: 'flex', gap: 8, overflowX: 'auto' }}>
-            {views.map((v, i) => (
-              <span
-                key={i}
-                title={'切换到：' + v.name}
-                onClick={() => onSelect(i)}
-                style={{
-                  flex: '0 0 auto', padding: '6px 14px', fontSize: 13, whiteSpace: 'nowrap', cursor: 'pointer', transition: '.2s',
-                  borderRadius: 4, border: '1px solid ' + (i === cur ? '#1677ff' : '#f0f0f0'),
-                  background: i === cur ? '#1677ff' : '#fff', color: i === cur ? '#fff' : 'rgba(0,0,0,.65)',
-                }}
-              >
-                {v.short}
-              </span>
-            ))}
-          </div>
-          <span
-            onClick={() => switchCarousel(1)}
-            title="下一个标的"
-            style={{ flex: '0 0 auto', width: 28, height: 28, border: '1px solid #f0f0f0', background: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 14, color: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          >
-            ›
-          </span>
         </div>
       </section>
 
@@ -451,7 +419,7 @@ export function TargetDetailContent({
               <>
                 <h3 style={{ margin: '20px 0 12px', fontSize: 15 }}>相关公告</h3>
                 {relNotices.map((n) => (
-                  <RelItem key={n.nIdx} onClick={() => openTab('/portal/notice-detail?p=' + t.gIdx + '&n=' + n.nIdx)}>
+                  <RelItem key={n.nIdx} onClick={() => openTab('/portal/notice-detail?p=' + t.gIdx + '&i=' + t.idx + '&n=' + n.nIdx)}>
                     <span style={{ ...noticeTypeStyle(n.type), flex: '0 0 auto', fontSize: 12, padding: '1px 8px', borderRadius: 3 }}>{n.type}</span>
                     <RelTitle className="rel-title">{n.title}</RelTitle>
                     <span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>{n.date}</span>
@@ -619,7 +587,40 @@ export function TargetDetailPage() {
           (views[cur] || views[0]).name,
         ]}
       />
-      <TargetDetailContent views={views} proj={proj} cur={cur} onSelect={select} />
+      <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
+        {/* 左侧：当前项目的其他标的（C-104：竖列侧边栏，替换原顶部右侧横向 chip 轮播） */}
+        <aside style={{ flex: '0 0 180px', position: 'sticky', top: 84, background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, padding: 16 }}>
+          <h3 style={{ fontSize: 15, margin: '0 0 4px' }}>其他标的</h3>
+          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 10 }}>共 {views.length} 个标的</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {views.map((v, i) => (
+              <div
+                key={i}
+                title={'切换到：' + v.name}
+                onClick={() => select(i)}
+                style={{
+                  padding: '8px 10px',
+                  fontSize: 13,
+                  lineHeight: '18px',
+                  cursor: 'pointer',
+                  borderRadius: 4,
+                  border: '1px solid ' + (i === cur ? '#1677ff' : '#f0f0f0'),
+                  background: i === cur ? '#E6F4FF' : '#fff',
+                  color: i === cur ? '#1677ff' : 'rgba(0,0,0,.65)',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {v.short || v.name}
+              </div>
+            ))}
+          </div>
+        </aside>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <TargetDetailContent views={views} proj={proj} cur={cur} onSelect={select} />
+        </div>
+      </div>
     </div>
   );
 }

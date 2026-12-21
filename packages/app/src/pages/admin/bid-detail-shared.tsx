@@ -195,7 +195,7 @@ export function signupDetailOf(s: SignupRow, i: number, tIdx: number): SignupDet
 }
 
 export function signupDetails(v: TargetView): SignupDetail[] {
-  return makeSignups(v.idx, v.responseRequired).map((s, i) => signupDetailOf(s, i, v.idx));
+  return makeSignups(v.idx, v.responseRequired, v.signupCount).map((s, i) => signupDetailOf(s, i, v.idx));
 }
 
 /* ---------- 审核记录时间线 ---------- */

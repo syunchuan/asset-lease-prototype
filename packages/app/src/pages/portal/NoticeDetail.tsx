@@ -15,8 +15,8 @@ import { TargetCard } from './TargetCard';
 import { ResultTargetCards } from './ResultTargetCards';
 import { openTab } from '../../nav';
 import { downloadDemoFile } from '../attachment';
-import { batch, batches, resultProjectBodyHtml, rules, useStoreVersion } from '../../domain';
-import type { Batch, TargetView } from '../../domain';
+import { batch, batches, projectListingBodyHtml, resultProjectBodyHtml, rules, useStoreVersion } from '../../domain';
+import type { Batch, DelayRound, RelatedNotice, TargetView } from '../../domain';
 
 /** 时间串平移 days 天（YYYY-MM-DD HH:mm），变更公告「变更后」演示值由挂牌时间派生 */
 function shiftDays(iso: string, days: number): string {
@@ -30,9 +30,32 @@ function shiftRange(range: string, days: number): string {
   return range.split('～').map((s) => shiftDays(s.trim(), days)).join(' ～ ');
 }
 
+/** 2026-12-21 C-100：一次性报价自动延期公告正文（延期模板，标题复用变更类型 + [延期] 前缀） */
+function delayBodyHtml(p: Batch, v: TargetView, d: DelayRound): string {
+  const cell = 'padding:8px 12px;border:1px solid #f0f0f0;font-size:13px';
+  const rows: [string, string, string][] = [
+    ['报价截止时间', d.from, d.to],
+    ['报价时间窗', (v.start || v.pub || '—') + ' ～ ' + d.from, (v.start || v.pub || '—') + ' ～ ' + d.to],
+  ];
+  return (
+    '<p>现对标的「' + v.name + '」（标的编号 ' + v.code + '，项目编号 ' + (p.groupNo || '—') + '）发布自动延期公告：报价截止时参与报价的竞买方数量不足，按规则自动延期，请各潜在竞买人按延期后的时间参与报价。</p>' +
+    '<blockquote style="border-left:3px solid #d9d9d9;margin:8px 0;padding:4px 12px;color:rgba(0,0,0,.55)">本标的报价截止时间自动顺延 ' +
+    d.days + ' 天（自动延期第 ' + d.round + ' 轮）。</blockquote>' +
+    '<table style="border-collapse:collapse;width:100%;margin:8px 0"><tr>' +
+    ['变更项', '变更前', '变更后'].map((h) => '<th style="' + cell + ';background:#F5F7FA;text-align:left;font-weight:500">' + h + '</th>').join('') +
+    '</tr>' +
+    rows.map((r) => '<tr>' + r.map((c) => '<td style="' + cell + '">' + c + '</td>').join('') + '</tr>').join('') +
+    '</table>' +
+    '<p>本次延期为系统自动延期，原已提交的报价数据继续保留、不执行自动废标；报价截止时参与人数仍不足的，将按规则继续自动延期。</p>' +
+    '<p>本延期公告为原租售公告不可分割的组成部分，与原公告不一致之处以本公告为准。</p>'
+  );
+}
+
 /** Implements: [REQ-V4-10][D-4] 变更（补遗）公告正文：延期 / 变更按标的（每标的一条独立公告），
- *  对照表为该标的字段对照；变更前取总线挂牌时间、变更后＝延期 5 天演示值（对齐补遗页口径） */
-function changeBodyHtml(p: Batch, v: TargetView): string {
+ *  对照表为该标的字段对照；变更前取总线挂牌时间、变更后＝延期 5 天演示值（对齐补遗页口径）；
+ *  2026-12-21 C-100：自动延期公告走 delayBodyHtml（仅最近一次，轮次数据见 notice.delay） */
+function changeBodyHtml(p: Batch, v: TargetView, notice?: RelatedNotice): string {
+  if (notice?.delay) return delayBodyHtml(p, v, notice.delay);
   const v0 = v;
   if (!v0) return '';
   const rows: [string, string, string][] = [];
@@ -95,7 +118,9 @@ export function NoticeDetailPage() {
   const rel = batches.relatedNotices(pIdx, tIdx);
   /* 当前标的视图（公告正文/相关公告均按标的取） */
   const curView = views[tIdx] || views[0];
-  const nIdx = Math.max(0, Math.min(Number(sp.get('n') ?? 0), rel.length - 1));
+  /* 2026-12-21 C-103：相关公告新增项目级租售公告并置于首位——缺省 n 仍指向标的自身租售公告（listing） */
+  const defaultN = Math.max(0, rel.findIndex((n) => n.kind === 'listing'));
+  const nIdx = Math.max(0, Math.min(Number(sp.get('n') ?? defaultN), rel.length - 1));
   const cur = rel[nIdx] || rel[0];
   const relOthers = rel.filter((n) => n.nIdx !== nIdx);
 
@@ -147,7 +172,15 @@ export function NoticeDetailPage() {
         <div style={{ marginTop: 24 }}>
           {/* 2026-11-26 用户裁决：公告正文（含标的物介绍板块）取消标的图片展示，统一走 Rich */}
           <Rich
-            html={cur.kind === 'listing' ? rules.noticeBody(curView) : cur.kind === 'projectResult' ? resultProjectBodyHtml(pIdx) : changeBodyHtml(projectData, curView)}
+            html={
+              cur.kind === 'listing'
+                ? rules.noticeBody(curView)
+                : cur.kind === 'projectListing'
+                ? projectListingBodyHtml(pIdx)
+                : cur.kind === 'projectResult'
+                ? resultProjectBodyHtml(pIdx)
+                : changeBodyHtml(projectData, curView, cur)
+            }
             style={{ fontSize: 14, lineHeight: '26px' }}
           />
         </div>
@@ -181,7 +214,7 @@ export function NoticeDetailPage() {
                 {relOthers.map((o) => (
                   <div
                     key={o.nIdx}
-                    onClick={() => openTab('/portal/notice-detail?p=' + pIdx + '&n=' + o.nIdx)}
+                    onClick={() => openTab('/portal/notice-detail?p=' + pIdx + '&i=' + tIdx + '&n=' + o.nIdx)}
                     style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', border: '1px solid #f0f0f0', borderRadius: 6, marginBottom: 8, cursor: 'pointer' }}
                   >
                     <a style={{ color: '#1677ff' }}>{o.title}</a>

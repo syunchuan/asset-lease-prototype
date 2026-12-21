@@ -14,7 +14,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Checkbox, DatePicker, Dropdown, Input, Modal, Popconfirm, Radio, Select, Table, Tabs, Tag, Tooltip, message } from 'antd';
 import { PageWrap } from '../../ui';
 import { openTab } from '../../nav';
-import { autoFinalize, batches, failNotices, getRole, groupStates, openResults, reviewMaterials, resultCardStates, useStoreVersion } from '../../domain';
+import { autoDelayCheck, autoFinalize, batches, canCancelLongTerm, cancelLongTerm, failNotices, getRole, groupStates, openResults, reviewMaterials, resultCardStates, useStoreVersion } from '../../domain';
 import moment from 'moment';
 import { normalizeRole } from '../../access';
 import { PROJECT_ROWS, resultKindLabel, STATUS_COLOR, targetRows, type DemoRow, type TargetRow } from './project-rows';
@@ -203,7 +203,8 @@ function projectPrintItems(g: DemoRow): string[] {
 
 /** 项目级操作集（2026-11-24 用户裁决：仅编辑（暂存）/ 取消 / 重新发布（排除成交标的）/
     发布结果公告 / 打印打包 / 详情查看——补遗、资格预审、评审、确定开标结果等一律在标的级完成；
-    canPublish＝组内所有标的完成开标/竞价结果确认，控制「发布结果公告」显隐） */
+    canPublish＝组内所有标的完成开标/竞价结果确认或已发布结果，控制「发布结果公告」显隐；
+    2026-12-21 C-106：确认完成 / 取消长期挂网后即可在项目列表发起项目级结果公告（可跳过标的结果公告） */
 function projectOps(g: DemoRow, canPublish: boolean): string[] {
   const print = projectPrintItems(g).length ? ['打印'] : [];
   switch (g.status) {
@@ -216,7 +217,7 @@ function projectOps(g: DemoRow, canPublish: boolean): string[] {
       return ['查看'];
     case '待确认竞价结果':
     case '待确认开标结果':
-      return [...print, '取消', '查看'];
+      return [...print, ...(canPublish ? ['发布结果公告'] : []), '取消', '查看'];
     case '待发布结果':
       /* 「发布结果公告」按确认门控显隐（2026-11-24 用户裁决）：所有标的完成确认后才出现 */
       return [...print, ...(canPublish ? ['发布结果公告'] : []), '取消', '查看'];
@@ -226,7 +227,12 @@ function projectOps(g: DemoRow, canPublish: boolean): string[] {
     case '作废':
       return ['重新发布', '查看'];
     default:
-      return CANCELABLE.has(g.status) ? ['取消', '查看'] : ['查看'];
+      /* 2026-12-21 C-106：全部标的完成确认或已发布结果后，项目行出现「发布结果公告」（含取消长期挂网后完成确认） */
+      return [
+        ...(canPublish ? ['发布结果公告'] : []),
+        ...(CANCELABLE.has(g.status) ? ['取消'] : []),
+        '查看',
+      ];
   }
 }
 
@@ -245,6 +251,8 @@ export function ProjectListPage() {
     PROJECT_ROWS.forEach((g) => {
       const ov = groupStates.get(g.pIdx);
       if (ov?.statusCls === 'cancel') return;
+      /* 2026-12-21 C-100：一次性报价启用自动延期且到报价截止人数不足的标的，自动发布 [延期] 公告并顺延报价截止（幂等） */
+      autoDelayCheck(g.pIdx);
       if (FINALIZE_OK.has(g.status) || (ov && FINALIZE_OK.has(ov.status))) autoFinalize(g.pIdx);
     });
   }, []);
@@ -553,8 +561,9 @@ export function ProjectListPage() {
         openTab('/admin/preview-publish' + q);
         return;
       case '发布结果公告':
-        /* 确认门控已在操作列显隐层保证（2026-11-24 用户裁决）：直接进入项目级结果公告发布页 */
-        openTab('/admin/result-notice' + q);
+        /* 确认门控已在操作列显隐层保证（2026-11-24 用户裁决）：直接进入项目级结果公告发布页；
+           2026-12-21 C-106：显式 scope=project，不受标的级暂存草稿影响 */
+        openTab('/admin/result-notice' + q + '&scope=project');
         return;
       default:
         return;
@@ -959,8 +968,32 @@ export function ProjectListPage() {
             render: (_, t) => {
               const r = t.g;
               /* 平台方＝查看 + 修改公告可见性；供应商＝只读；执行方（采购人）/ 代理机构＝老系统状态机 */
-              const labels = role === 'platform' ? ['查看', '修改公告可见性'] : role === 'approval' ? ['查看'] : stockOps(r);
+              const baseLabels = role === 'platform' ? ['查看', '修改公告可见性'] : role === 'approval' ? ['查看'] : stockOps(r);
+              /* 2026-12-21 C-101：仅满足「一次性报价启用自动延期且无人报价」或「倒计时竞价报名进行中且无人报名」的标的显示取消长期挂网入口 */
+              const labels =
+                role === 'platform' || role === 'approval'
+                  ? baseLabels
+                  : canCancelLongTerm(t.g.pIdx, t.tIdx).ok
+                    ? [...baseLabels, '取消长期挂网']
+                    : baseLabels;
               const nav = (label: string) => {
+                /* 2026-12-21 C-101：取消长期挂网——终止自动延期 / 报名倒计时，结果按废标（报价类）/ 流标（竞价类）出具，
+                   并进入该标的结果公告发布页（目标粒度） */
+                if (label === '取消长期挂网') {
+                  const res = cancelLongTerm(t.g.pIdx, t.tIdx);
+                  if (!res) {
+                    message.warning('当前标的不满足取消长期挂网条件');
+                    return;
+                  }
+                  message.success(
+                    res.status === '流标'
+                      ? '已取消长期挂网：报名倒计时已终止，按流标处理，正在进入结果公告发布页'
+                      : '已取消长期挂网：自动延期已终止，按废标处理，正在进入结果公告发布页',
+                  );
+                  /* 列表操作沿用既有口径：新标签页进入该标的结果公告发布页（目标粒度） */
+                  openTab('/admin/result-notice?no=' + t.no + '&scope=target');
+                  return;
+                }
                 /* 变更成交结果（2026-11-12 用户裁决）：新窗口打开，直达「确定开标结果」页并进入变更模式
                    （?change=1；页面内不再设变更按钮，变更提交后以「发布结果变更公告」公示，对齐老系统
                    成交结果列表发起变更 → 重新确认开标结果 → 发布成交结果变更公告 的链路）；
@@ -986,7 +1019,8 @@ export function ProjectListPage() {
                 /* 发布结果公告（2026-11-12 用户裁决）：仅列表入口改为新标签页打开，
                    列表保留可继续浏览；开标结果确认页内的「结束确认，发布结果公告」仍当前页跳转 */
                 if (url === '/admin/result-notice') {
-                  openTab(url + '?no=' + t.no);
+                  /* 2026-12-21 C-106：标的级入口定位当前标的（目标粒度），项目级入口走项目列表 */
+                  openTab(url + '?no=' + t.no + '&t=' + t.tIdx + '&scope=target');
                   return;
                 }
                 /* 标的内页面一律带上被点击行的标的编号，保证进入后看到同一标的；
