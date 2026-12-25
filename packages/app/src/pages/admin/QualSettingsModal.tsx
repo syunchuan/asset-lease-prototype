@@ -4,7 +4,7 @@ import { batches, type Target } from '../../domain';
 
 /* =========================================================
    必传资质上传要求设置弹窗（公告发布页 / 补遗编辑页共用）
-   参考「设置协议采购单位」动态原型（UnitSettingsModal）结构：
+   参考「设置协议出租方/处置方」动态原型（UnitSettingsModal）结构：
    - 三种设置方式：新增资质要求 / 从分组中添加 / 沿用历史项目（左侧导航）
    - 资质分组存 localStorage，支持新增 / 修改 / 删除 / 克隆
    - 分组 / 历史项目＝替换本次已选（用户裁决），弹窗内可增删微调，
@@ -99,7 +99,7 @@ function ChoiceDot({ checked, label, onSelect }: { checked: boolean; label: stri
         height: 16,
         borderRadius: '50%',
         flexShrink: 0,
-        border: '1px solid ' + (checked ? '#1677ff' : '#d9d9d9'),
+        border: '1px solid ' + (checked ? '#1890ff' : '#d9d9d9'),
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -107,7 +107,7 @@ function ChoiceDot({ checked, label, onSelect }: { checked: boolean; label: stri
         cursor: 'pointer',
       }}
     >
-      {checked && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#1677ff' }} />}
+      {checked && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#1890ff' }} />}
     </span>
   );
 }
@@ -317,7 +317,7 @@ export function QualSettingsModal({
                 gap: 10,
                 width: '100%',
                 textAlign: 'left',
-                border: '1px solid ' + (method === m.id ? '#1677ff' : '#f0f0f0'),
+                border: '1px solid ' + (method === m.id ? '#1890ff' : '#f0f0f0'),
                 background: method === m.id ? '#f0f7ff' : '#fff',
                 borderRadius: 8,
                 padding: '10px 12px',
@@ -326,7 +326,7 @@ export function QualSettingsModal({
                 color: 'inherit',
               }}
             >
-              <span style={{ color: method === m.id ? '#1677ff' : 'rgba(0,0,0,.45)', display: 'flex' }}>
+              <span style={{ color: method === m.id ? '#1890ff' : 'rgba(0,0,0,.45)', display: 'flex' }}>
                 <MethodIcon kind={m.id} />
               </span>
               <span style={{ flex: 1 }}>
@@ -507,7 +507,7 @@ export function QualSettingsModal({
                         <div
                           key={g.id}
                           style={{
-                            border: '1px solid ' + (applied === 'group:' + g.id ? '#1677ff' : '#f0f0f0'),
+                            border: '1px solid ' + (applied === 'group:' + g.id ? '#1890ff' : '#f0f0f0'),
                             background: applied === 'group:' + g.id ? '#f0f7ff' : '#fff',
                             borderRadius: 8,
                             padding: '10px 12px',
@@ -592,7 +592,7 @@ export function QualSettingsModal({
                             <div
                               key={tid}
                               style={{
-                                border: '1px solid ' + (applied === 'target:' + tid ? '#1677ff' : '#f0f0f0'),
+                                border: '1px solid ' + (applied === 'target:' + tid ? '#1890ff' : '#f0f0f0'),
                                 background: applied === 'target:' + tid ? '#f0f7ff' : '#fff',
                                 borderRadius: 8,
                                 padding: '10px 12px',
@@ -680,7 +680,7 @@ export function QualSettingsModal({
                             <div
                               key={b.groupNo}
                               style={{
-                                border: '1px solid ' + (projIdx === idx ? '#1677ff' : '#f0f0f0'),
+                                border: '1px solid ' + (projIdx === idx ? '#1890ff' : '#f0f0f0'),
                                 background: projIdx === idx ? '#f0f7ff' : '#fff',
                                 borderRadius: 8,
                                 padding: '10px 12px',

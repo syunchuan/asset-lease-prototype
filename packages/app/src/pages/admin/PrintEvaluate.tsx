@@ -2,11 +2,11 @@
    评审结果（打印）——V4 单标的版式（2026-11-12 用户裁决）
    V4 取消项目概念：一次评审只针对一个标的，打印单据聚焦单标的，
    不再罗列同批次其余标的。内容结构：
-   基础信息（标的编号 / 竞价方式 / 报价起止时间 / 项目执行方）
-   + 标的信息 + 报价竞买方列表 + 评审结果（是否通过评审 / 综合评分 /
+   基础信息（标的编号 / 竞价方式 / 报价起止时间 / 项目受托方）
+   + 标的信息 + 报价竞租方/竞买方列表 + 评审结果（是否通过评审 / 综合评审 /
    未通过原因）+ 评审汇总 + 澄清记录（有则展示）+ 签署区。
    数据全部取自数据总线（batch.view + reviews），?no=&t= 定位当前评审标的；
-   缺省＝综合评分行 0025 首个需评审标的。金额＝月租金（C-88）。
+   缺省＝综合评审行 0025 首个需评审标的。金额＝月租金（C-88）。
    ========================================================= */
 
 import React from 'react';
@@ -37,6 +37,7 @@ export function PrintEvaluatePage() {
   const tIdx = Math.min(Math.max(Number(sp.get('t') || 0), 0), views.length - 1);
   const v = views[tIdx];
   const isLease = p.flowMode === 'lease';
+  const PT = (p.flowMode === 'lease' ? '竞租方' : '竞买方');
 
   /* 评审室总线结论：评审行 / 小组成员 / 澄清留痕；
      名单来源（D-25）：结果公告发布页「评审材料」区录入优先，未录入回退原评审页演示值 */
@@ -52,16 +53,16 @@ export function PrintEvaluatePage() {
   const clarifies = rows.flatMap((r) => (r.clarifyHistory || []).map((c) => ({ buyer: r.buyer, ...c })));
 
   /* 是否进入评审：启用评审且报价竞买方数量达到最小参与家数。
-     报价竞买方数量以评审页同源的 review.rows（报价列表）为准，不用 v.records（两者不同源，records 可能为空） */
+     报价{PT}数量以评审页同源的 review.rows（报价列表）为准，不用 v.records（两者不同源，records 可能为空） */
   const noEvalReason = !v.evalOn
     ? '未启用评审'
     : rows.length === 0
       ? '无有效报价'
       : rows.length < v.minBidders
-        ? '报价竞买方数量 ' + rows.length + ' 家，未达最小参与家数（' + v.minBidders + ' 家）'
+        ? `报价${PT}数量 ` + rows.length + ' 家，未达最小参与家数（' + v.minBidders + ' 家）'
         : undefined;
 
-  /* 推荐成交竞买方：综合评分取最高得分；其余按成交原则（winRule）取报价最高 */
+  /* 推荐成交方：综合评审取最高得分；其余按成交原则（winRule）取报价最高 */
   const best = scoring
     ? pass.slice().sort((a, b) => (b.score ?? -1) - (a.score ?? -1))[0]
     : pass.slice().sort((a, b) => b.amt - a.amt)[0];
@@ -70,10 +71,10 @@ export function PrintEvaluatePage() {
     : pending.length
       ? '评审进行中，尚有 ' + pending.length + ' 个报价待评审'
       : !pass.length
-        ? '无通过评审的竞买方，默认流标'
-        : '评审完成，进入开标结果确认（推荐成交竞买方：' +
+        ? `无通过评审的${PT}，默认流标`
+        : '评审完成，进入开标结果确认（推荐成交方：' +
           best.buyer +
-          (scoring && best.score != null ? '，综合评分 ' + best.score.toFixed(2) : '') +
+          (scoring && best.score != null ? '，综合得分 ' + best.score.toFixed(2) : '') +
           '）';
 
   const reviewRow = (r: ReviewBid, i: number): React.ReactNode[] => [
@@ -106,7 +107,7 @@ export function PrintEvaluatePage() {
           ['评审方式', v.evalOn ? '启用评审' + (scoring ? '（评分最高成交）' : '') : '未启用评审'],
           ['报价开始时间', v.start || '—'],
           ['报价截止时间', v.end || '—'],
-          ['项目执行方', v.execOrg || '—'],
+          ['项目受托方', v.execOrg || '—'],
         ]}
       />
 
@@ -117,8 +118,8 @@ export function PrintEvaluatePage() {
       ) : (
         <>
           <PrintTable
-            caption="报价竞买方列表"
-            head={['序号', '竞买方', '联系方式', '报价金额（' + (isLease ? '元 / 月' : '元') + '）', '报价时间']}
+            caption={`报价${PT}列表`}
+            head={['序号', `${PT}`, '联系方式', '报价金额（' + (isLease ? '元 / 月' : '元') + '）', '报价时间']}
             rows={rows.map((r, i) => [
               String(i + 1),
               r.buyer + '（' + r.kind + '）',
@@ -130,14 +131,14 @@ export function PrintEvaluatePage() {
 
           <PrintTable
             caption="评审结果（评审结论为单组结论）"
-            head={['序号', '竞买方', '是否通过评审', ...(scoring ? ['综合评分'] : []), '未通过原因']}
+            head={['序号', `${PT}`, '是否通过评审', ...(scoring ? ['综合得分'] : []), '未通过原因']}
             rows={rows.map(reviewRow)}
           />
 
           {clarifies.length > 0 && (
             <PrintTable
               caption="澄清记录"
-              head={['序号', '竞买人', '澄清原因', '发起时间', '响应截止时间', '响应内容', '状态']}
+              head={['序号', `${PT}`, '澄清原因', '发起时间', '响应截止时间', '响应内容', '状态']}
               rows={clarifies.map((c, i) => [
                 String(i + 1),
                 c.buyer,
@@ -154,7 +155,7 @@ export function PrintEvaluatePage() {
 
       <PrintTable
         caption="评审汇总"
-        head={['报价竞买方数量（家）', '通过评审（家）', '不通过（家）', '待评审（家）', '待澄清响应（家）', '评审结论']}
+        head={[`报价${PT}数量（家）`, '通过评审（家）', '不通过（家）', '待评审（家）', '待澄清响应（家）', '评审结论']}
         rows={[[String(rows.length), String(pass.length), String(fail.length), String(pending.length), String(clPending), conclusion]]}
       />
 

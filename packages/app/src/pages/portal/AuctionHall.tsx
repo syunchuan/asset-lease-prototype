@@ -51,7 +51,7 @@ export function AuctionHallPage() {
           </span>
           <span>
             <span style={{ color: 'rgba(0,0,0,.45)', marginRight: 8 }}>状态</span>
-            <span style={{ background: '#e6f4ff', color: '#1677ff', fontSize: 12, padding: '1px 8px', borderRadius: 3 }}>竞价中</span>
+            <span style={{ background: '#e6f7ff', color: '#1890ff', fontSize: 12, padding: '1px 8px', borderRadius: 3 }}>竞价中</span>
           </span>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -64,7 +64,7 @@ export function AuctionHallPage() {
       <div style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, overflow: 'hidden' }}>
         {state === 'loading' && (
           <div style={{ padding: '120px 0', textAlign: 'center', color: 'rgba(0,0,0,.45)' }}>
-            <div style={{ width: 28, height: 28, margin: '0 auto 16px', border: '3px solid #e6f4ff', borderTopColor: '#1677ff', borderRadius: '50%', animation: 'hallSpin 1s linear infinite' }} />
+            <div style={{ width: 28, height: 28, margin: '0 auto 16px', border: '3px solid #e6f7ff', borderTopColor: '#1890ff', borderRadius: '50%', animation: 'hallSpin 1s linear infinite' }} />
             正在加载竞拍大厅…
           </div>
         )}

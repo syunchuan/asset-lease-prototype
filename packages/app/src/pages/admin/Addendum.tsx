@@ -1,9 +1,9 @@
 ﻿/* =========================================================
    补遗（类型选择 / 编辑 / 发布三合一）——V4 单标的（REQ-V4-10 / D-4）
-   每次补遗只针对一个标的：入口＝标的详情 / 标的列表行 / 资格预审（延期），
+   每次补遗只针对一个标的：入口＝标的详情 / 标的列表行 / 资格审核（延期），
    ?no=标的编号 直接锁定；未带参数时步骤 1 先选标的再选类型。
    补遗门槛（C-93 / REQ-34 v4 口径）＝该标的无有效报名、无有效报价——
-   不再看报名 / 报价是否已截止，已撤回报名与未通过资格预审的报名不计入。
+   不再看报名 / 报价是否已截止，已撤回报名与未通过资格审核的报名不计入。
    页面布局与公告发布页完全一致（2026-11-19 用户裁决）：基础信息区 +
    标的信息区一个卡片（D-18 分区顺序：基本信息 → 竞价方式 → 租赁设置 → 价格 →
    相关附件 → 时间设置 → 成交规则 → 保证金设置 → 竞买要求；交易设置 / 附件 /
@@ -12,8 +12,8 @@
    预览步骤的「变更内容摘要」与公告正文摘要由填写步骤的实际修改动态派生。
    ========================================================= */
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Input, InputNumber, Modal, Radio, Select, Switch, Tag } from 'antd';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Button, Card, Checkbox, Input, InputNumber, Modal, Radio, Select, Switch, Tag } from 'antd';
 import styled from 'styled-components';
 import { StickyActionBar } from '../../ui';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -21,12 +21,15 @@ import { message } from 'antd';
 import { PageWrap } from '../../ui';
 import { openTab } from '../../nav';
 import { OrgPicker } from '../org-picker';
-import { batches, rules, type BidMode } from '../../domain';
+import { batches, rules, type BidMode, flowTerms } from '../../domain';
 import { btnSecondary, CATEGORIES, ModeCard } from './publish-form';
 import { CountdownBidFields, RegCountdownFields, SignupStartFields, TargetImagesFields } from './trade-fields';
+import { DateTimeField } from './datetime-fields';
 import { QualSettingsModal } from './QualSettingsModal';
 import { PriorityTenantFields, type PriorityTenantValue } from './PriorityTenantFields';
-import { findTargetRow, targetRows, type TargetRow } from './project-rows';
+import { findTargetRow, STATUS_COLOR, targetRows, type TargetRow } from './project-rows';
+import { copySections as buildCopySections, CopyToTargetModal, fieldCopyable, incompatibleDetail, type CopyField, type CopySection, type CopyTargetItem, type ModeInfo } from './copy-to-target';
+import { AddendumNoticeTabs, saveAddendumPreviewSnapshot, type AddendumPreviewSnapshot, type PreviewTarget } from './AddendumNoticePreview';
 
 type AddType = 'fix' | 'late' | 'cancel';
 
@@ -35,18 +38,18 @@ type DiffRow = [string, string, string];
 
 const TYPE_CFG: Record<AddType, { name: string; prefix: string; tag: string; tagColor: string; hint: string; secs: string[] }> = {
   fix: {
-    name: '更正（变更）', prefix: '[变更]', tag: '变更公告', tagColor: 'geekblue',
-    hint: '仅可修改标的信息各分区（含面积）；基础信息只读展示（2026-11-26 用户裁决：补遗不允许修改基础信息）；标的信息分区顺序与公告发布页一致；修改仅对本标的生效；流转方式不可改。',
+    name: '更正', prefix: '[变更]', tag: '变更公告', tagColor: 'geekblue',
+    hint: '可变更项目级基础信息（变更则为每个标的生成变更公告），也可按标的选项卡逐个修改所选标的信息，支持「从已有标的带入」；仅变更过的标的生成 [变更] 公告；流转方式不可改。',
     secs: ['basic', 'target'],
   },
   late: {
     name: '延期', prefix: '[延期]', tag: '变更公告', tagColor: 'geekblue',
-    hint: '仅本标的「报名设置 / 竞价时间」分区可修改（含报名审核截止时间、竞价开始时间；竞拍截止时间按竞价时长自动重算）；其余分区只读展示；标题自动追加 [延期] 前缀。',
+    hint: '可按标的选项卡逐个修改所选标的的时间设置，支持「从已有标的带入」；仅变更过的标的生成 [延期] 公告；标题自动追加 [延期] 前缀。',
     secs: ['basic', 'target'],
   },
   cancel: {
     name: '取消', prefix: '[取消]', tag: '取消公告', tagColor: 'error',
-    hint: '仅填写取消原因，其他字段只读；提交前二次确认。',
+    hint: '可勾选需要取消的标的（不可取消的标的禁止选择并显示原因），录入统一取消原因或逐标的调整；未选择标的不可下一步；提交前二次确认。',
     secs: ['cancelReason'],
   },
 };
@@ -89,15 +92,15 @@ function FsTitle({ n, title, extra, id }: { n: number; title: string; extra?: Re
         paddingBottom: 12, borderBottom: '1px solid #f0f0f0', scrollMarginTop: 88,
       }}
     >
-      <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#1677ff', color: '#fff', fontSize: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>{n}</span>
+      <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#1890ff', color: '#fff', fontSize: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>{n}</span>
       {title}
       {extra && <span style={{ marginLeft: 'auto' }}>{extra}</span>}
     </div>
   );
 }
 
-function FI({ label, required, full, help, locked, wide, children }: {
-  label: React.ReactNode; required?: boolean; full?: boolean; help?: React.ReactNode; locked?: boolean; /** 长内容字段（卡片组 / 富文本 / 图片 / 多列组合 / 资质列表）内容放宽到 720px */ wide?: boolean; children?: React.ReactNode;
+function FI({ label, required, full, help, locked, wide, fill, children }: {
+  label: React.ReactNode; required?: boolean; full?: boolean; help?: React.ReactNode; locked?: boolean; /** 长内容字段（卡片组 / 富文本 / 图片 / 多列组合 / 资质列表）内容放宽到 720px */ wide?: boolean; /** 内容铺满可用宽度（表格） */ fill?: boolean; children?: React.ReactNode;
 }) {
   /* 与公告发布页 FormItem 一致：左标签（固定 160px）+ 右输入（默认 420px，wide 时 720px） */
   return (
@@ -107,7 +110,7 @@ function FI({ label, required, full, help, locked, wide, children }: {
         {label}
       </label>
       {/* minHeight 32 + 垂直居中：让只读文本 / 开关 / 单选与 32px 高的输入框、标签对齐 */}
-      <div style={{ flex: 1, minWidth: 0, maxWidth: wide ? 720 : 420, display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 32 }}>
+      <div style={{ flex: 1, minWidth: 0, maxWidth: fill ? undefined : wide ? 720 : 420, display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 32 }}>
         {children}
         {help && <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 4 }}>{help}</div>}
       </div>
@@ -147,7 +150,7 @@ interface TargetDemo {
   limitMonthly: string;
   limitTotal: string;
   recBase: string;
-  /** 处置标的的竞价起始价 / 限价（演示值） */
+  /** 处置标的的底价 / 限价（演示值） */
   price: string;
   signupCnt: number;
   quoteCnt: number;
@@ -157,9 +160,9 @@ interface TargetDemo {
 function fmtYuan(v: number): string {
   return v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' 元';
 }
-/** 推荐涨价基数：底价的 0.1% ~ 1% */
+/** 推荐加价幅度：底价的 0.1% ~ 3% */
 function recBaseOf(total: number): string {
-  return Math.floor(total * 0.001) + ' ~ ' + Math.ceil(total * 0.01) + ' 元';
+  return Math.floor(total * 0.001) + ' ~ ' + Math.ceil(total * 0.03) + ' 元';
 }
 
 /** 由选中标的构造表单演示值：编号 / 名称 / 面积 / 地址 / 描述等取真实行数据；演示标的均无有效报名 / 报价（C-93） */
@@ -194,7 +197,7 @@ const inputCls = (locked: boolean): React.CSSProperties =>
 /** 输入框后的单位 / 连接词：不参与伸缩、不换行（避免单位被挤压成竖排） */
 const unitCls: React.CSSProperties = { fontSize: 14, whiteSpace: 'nowrap', flex: 'none' };
 
-const BID_MODE_TEXT: Record<string, string> = { 'one-time': '一次性报价', 'auction': '在线公开竞价' };
+const BID_MODE_TEXT: Record<string, string> = { 'one-time': '一次报价', 'auction': '在线竞价' };
 /* 2026-11-26 用户裁决：模式标注用完整文案，不用 A/B 内部简称 */
 const SUB_MODE_TEXT: Record<string, string> = { standard: '固定期限竞价', countdown: '倒计时竞价（长期挂网）' };
 const PRICING_TEXT: Record<string, string> = { perSqmMonth: '按每平方米 / 月', perAreaMonth: '按总面积 / 月' };
@@ -205,11 +208,11 @@ const USER_TYPE_TEXT: Record<string, string> = { ent: '仅企业用户', both: '
 
 /* 标的面板：单标的渲染一套表单结构，分区顺序与公告发布页完全一致（D-18）：
    ①标的基本信息 → ②竞价方式 → ③租赁设置 → ④价格 → ⑤相关附件 → ⑥时间设置
-   → ⑦成交规则（仅一次性报价） → ⑧保证金设置 → ⑨竞买要求。
+   → ⑦成交规则（仅一次报价） → ⑧保证金设置 → ⑨竞买要求。
    全字段受控（初始＝公告原值），变更项经 onDiff / onTradeDiff 上报页面，
    供预览步骤动态生成变更对照与公告正文摘要；保证金设置（缴纳方式 / 金额 / 开户行账户）
    与相关附件一并收入本面板（D-17 / REQ-V4-04） */
-function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuctionSub, depositPay, setDepositPay, depositAccount, setDepositAccount, attaches, setAttaches, onDiff, onTradeDiff }: {
+function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuctionSub, depositPay, setDepositPay, depositAccount, setDepositAccount, attaches, setAttaches, onDiff, onTradeDiff, applyFields }: {
   t: TargetDemo;
   late: boolean;
   /** 流转方式（资产租赁 / 资产处置），控制租赁字段与价格设置字段的显隐 */
@@ -229,28 +232,31 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
   setAttaches: React.Dispatch<React.SetStateAction<[string, string][]>>;
   onDiff?: (rows: DiffRow[]) => void;
   onTradeDiff?: (rows: DiffRow[]) => void;
+  /** 2026-12-24：「应用到所有标的 / 从已有标的带入」把当前标的的变更按字段标签应用到本标的初始值 */
+  applyFields?: Record<string, string>;
 }) {
+  const af = (label: string, fallback: string) => (applyFields && applyFields[label] !== undefined ? applyFields[label] : fallback);
+  const ft = flowTerms(isLease ? 'lease' : 'dispose');
   /* —— 竞价方式 / 时间设置 / 成交规则（原独立 TradeForm，随分区并入面板） —— */
-  /** 一次性报价成交方式：报价最高 / 评分最高（原综合评分） */
-  const [winRule, setWinRule] = useState<'price' | 'score'>('price');
+  /** 一次报价成交方式：报价最高 / 评分最高（一次报价·评分最高成交） */
+  const [winRule, setWinRule] = useState<'price' | 'score'>(af('成交方式', '报价最高') === '评分最高' ? 'score' : 'price');
   const [timeWarn, setTimeWarn] = useState(false);
   const [signupStartMode, setSignupStartMode] = useState('custom');
-  const [signupStart, setSignupStart] = useState('2026-10-01 09:00');
-  const [signupEnd, setSignupEnd] = useState('2026-10-09 17:00');
-  const [auditEnd, setAuditEnd] = useState('2026-10-10 17:00');
-  const [bidStart, setBidStart] = useState('2026-10-12 09:00');
-  const [bidHours, setBidHours] = useState('1');
-  const [bidMinutes, setBidMinutes] = useState('0');
-  const [countdownB, setCountdownB] = useState('8');
-  /* 2026-11-26 用户裁决：长期挂网新增资格预审时长 / 延时周期（与发布页同兜底口径） */
-  const [auditDuration, setAuditDuration] = useState('24');
-  const [delayCycle, setDelayCycle] = useState('5');
-  const [quoteMode, setQuoteMode] = useState('pub');
-  const [quoteStart, setQuoteStart] = useState('2026-10-01 09:00');
-  const [quoteEnd, setQuoteEnd] = useState('2026-10-09 17:00');
-  const [minBuyers, setMinBuyers] = useState('3');
-  const [reviewNeed, setReviewNeed] = useState('no');
-  const [respFile, setRespFile] = useState(false);
+  const [signupStart, setSignupStart] = useState(af('报名开始时间', '2026-10-01 09:00'));
+  const [signupEnd, setSignupEnd] = useState(af('报名截止时间', '2026-10-09 17:00'));
+  const [auditEnd, setAuditEnd] = useState(af('报名审核截止时间', '2026-10-10 17:00'));
+  const [bidStart, setBidStart] = useState(af('竞价开始时间', '2026-10-12 09:00'));
+  const [bidHours, setBidHours] = useState(af('竞价时长', '1 小时 0 分钟').match(/(\d+) 小时/)?.[1] || '1');
+  const [bidMinutes, setBidMinutes] = useState(af('竞价时长', '1 小时 0 分钟').match(/(\d+) 分钟/)?.[1] || '0');
+  const [countdownB, setCountdownB] = useState(af('报名倒计时', '8'));
+  /* 2026-11-26 用户裁决：长期挂网新增资格审核时长 / 延时周期（与发布页同兜底口径） */
+  const [auditDuration, setAuditDuration] = useState(af('资格审核时长', '24'));
+  const [delayCycle, setDelayCycle] = useState(af('延时周期', '5'));
+  const [quoteMode, setQuoteMode] = useState(af('报价时间模式', '公告发布后即可报价') === '指定时间范围内报价' ? 'spec' : 'pub');
+  const [quoteStart, setQuoteStart] = useState(af('报价开始时间', '公告发布后') === '公告发布后' ? '2026-10-01 09:00' : af('报价开始时间', '2026-10-01 09:00'));
+  const [quoteEnd, setQuoteEnd] = useState(af('报价截止时间', '2026-10-09 17:00'));
+  const [minBuyers, setMinBuyers] = useState(af('参与且满足要求' + ft.party + '（不少于）', '3'));
+  const [respFile, setRespFile] = useState(af('响应文件', '否') === '是');
   /** 待确认切换的竞价模式（确认弹框后写入 auctionSub） */
   const [pendingSub, setPendingSub] = useState<'standard' | 'countdown'>('standard');
   const [modeModal, setModeModal] = useState(false);
@@ -264,33 +270,33 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
     message.success('已切换竞价方式：成交方式、时间设置与竞价参数已联动重算');
   };
 
-  const [priorityOn, setPriorityOn] = useState(false);
-  /* 优先权人在库 / 不在库录入（2026-11-23 C-97：与公告发布页全量对齐，C-86） */
-  const [prio, setPrio] = useState<PriorityTenantValue>({ inLibrary: true, name: '', cert: '' });
-  /* 受控编辑值（初始＝公告原值，用于与原值比对生成变更项） */
-  const [name, setName] = useState(t.name);
-  const [category, setCategory] = useState('商铺/写字楼');
-  const [area, setArea] = useState(t.area);
-  const [addr, setAddr] = useState(t.addr);
-  const [loc, setLoc] = useState(['重庆市', '渝中区', '解放碑街道']);
-  const [desc, setDesc] = useState(t.desc);
+  const [priorityOn, setPriorityOn] = useState(af('原承租人优先承租权', '未启用') === '启用');
+  /* 原承租人录入（2026-12-25 Q8：组织机构选择 + 手动录入，是否在库由系统内部判定） */
+  const [prio, setPrio] = useState<PriorityTenantValue>({ inLibrary: false, name: '', cert: '' });
+  /* 受控编辑值（初始＝公告原值，或「应用到所有标的 / 从已有标的带入」应用的字段值） */
+  const [name, setName] = useState(af('标的名称', t.name));
+  const [category, setCategory] = useState(af('标的类别', '商铺/写字楼'));
+  const [area, setArea] = useState(af('面积（㎡）', t.area));
+  const [addr, setAddr] = useState(af('详细地址', t.addr));
+  const [loc, setLoc] = useState(af('所在地', '重庆市 渝中区 解放碑街道').split(' '));
+  const [desc, setDesc] = useState(af('标的描述', t.desc));
   /** 已上传标的图片数（上传/移除真实增减） */
   const [imgCount, setImgCount] = useState(0);
-  const [leaseMonths, setLeaseMonths] = useState('36');
-  const [freeBefore, setFreeBefore] = useState('0');
-  const [freeAfter, setFreeAfter] = useState('1');
-  const [rentInc, setRentInc] = useState('none');
-  const [pricing, setPricing] = useState('perSqmMonth');
-  const [limitMonthly, setLimitMonthly] = useState(t.limitMonthly);
-  const [stepPrice, setStepPrice] = useState('500');
-  /** 处置标的：竞价起始价 / 限价、评估价 */
-  const [salePrice, setSalePrice] = useState(t.price);
-  const [evalPrice, setEvalPrice] = useState('');
-  const [depositAmt, setDepositAmt] = useState('20000');
-  const [userType, setUserType] = useState('ent');
-  const [saleReq, setSaleReq] = useState('需具备合法经营资质，不接受联合体报名。');
+  const [leaseMonths, setLeaseMonths] = useState(af('租赁时长', '36'));
+  const [freeBefore, setFreeBefore] = useState(af('免租期', '前 0 / 后 1 个月').match(/前 (\d+)/)?.[1] || '0');
+  const [freeAfter, setFreeAfter] = useState(af('免租期', '前 0 / 后 1 个月').match(/后 (\d+)/)?.[1] || '1');
+  const [rentInc, setRentInc] = useState(af('租金递增', '不递增') === '按月递增' ? 'month' : af('租金递增', '不递增') === '按年递增' ? 'year' : 'none');
+  const [pricing, setPricing] = useState(af('月租金计价方式', '按每平方米 / 月') === '按总面积 / 月' ? 'perAreaMonth' : 'perSqmMonth');
+  const [limitMonthly, setLimitMonthly] = useState(af('底价（月租金）', t.limitMonthly));
+  const [stepPrice, setStepPrice] = useState(af('加价幅度', '500'));
+  /** 处置标的：底价 / 限价、评估价 */
+  const [salePrice, setSalePrice] = useState(af('底价', t.price));
+  const [depositAmt, setDepositAmt] = useState(af(ft.deposit + '金额', '20000'));
+  const [depositRequired, setDepositRequired] = useState(af('是否缴纳保证金', '是') !== '否');
+  const [userType, setUserType] = useState(af(ft.party + '用户类型要求', '仅企业用户') === '企业用户或个人用户' ? 'both' : 'ent');
+  const [saleReq, setSaleReq] = useState(af('其他' + ft.party + '要求', '需具备合法经营资质，不接受联合体报名。'));
   /** 必传资质上传要求 */
-  const [quals, setQuals] = useState<string[]>(['营业执照副本扫描件']);
+  const [quals, setQuals] = useState<string[]>(af('必传资质上传要求', '营业执照副本扫描件').split('、').filter(Boolean));
   const [qualOpen, setQualOpen] = useState(false);
 
   /* 分区编号按渲染顺序累计（与公告发布页一致：竞价方式 → 标的基本信息 → 竞价设置/价格设置 →
@@ -306,7 +312,7 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
       const b = String(before) + (unit || ''), a = String(after) + (unit || '');
       if (b !== a) rows.push([label, b, a]);
     };
-    push('竞价方式', '在线公开竞价', BID_MODE_TEXT[bidMode]);
+    push('竞价方式', '在线竞价', rules.modeText(bidMode, winRule));
     if (bidMode !== 'auction') push('成交方式', '报价最高', winRule === 'score' ? '评分最高' : '报价最高');
     if (bidMode === 'auction') push('竞价模式', '固定期限竞价', SUB_MODE_TEXT[auctionSub]);
     push('报名开始时间', '2026-10-01 09:00', signupStartMode === 'custom' ? signupStart : signupStartMode === 'publish' ? '公告发布后即可报名' : '发布公告后半小时开始报名');
@@ -317,16 +323,15 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
     push('竞价时长', '1 小时 0 分钟', bidHours + ' 小时 ' + bidMinutes + ' 分钟');
     push('报名倒计时', '8', countdownB, ' 小时');
     /* 2026-11-26 用户裁决：长期挂网新增设置项纳入变更摘要 */
-    push('资格预审时长', '24', auditDuration, ' 小时');
+    push('资格审核时长', '24', auditDuration, ' 小时');
     push('延时周期', '5', delayCycle, ' 分钟');
     push('报价时间模式', '公告发布后即可报价', quoteMode === 'pub' ? '公告发布后即可报价' : '指定时间范围内报价');
     push('报价开始时间', '公告发布后', quoteMode === 'pub' ? '公告发布后' : quoteStart);
     push('报价截止时间', '2026-10-09 17:00', quoteEnd);
-    push('参与且满足要求竞买方（不少于）', '3', minBuyers, ' 家');
-    push('是否存在评审环节', '否', reviewNeed === 'yes' ? '是' : '否');
-    push('响应文件是否必须上传', '否', respFile ? '是' : '否');
+    push('参与且满足要求' + ft.party + '（不少于）', '3', minBuyers, ' 家');
+    push('响应文件', '否', respFile ? '是' : '否');
     return rows;
-  }, [bidMode, winRule, auctionSub, signupStartMode, signupStart, signupEnd, auditEnd, bidStart, bidEnd, bidHours, bidMinutes, countdownB, auditDuration, delayCycle, quoteMode, quoteStart, quoteEnd, minBuyers, reviewNeed, respFile]);
+  }, [bidMode, winRule, auctionSub, signupStartMode, signupStart, signupEnd, auditEnd, bidStart, bidEnd, bidHours, bidMinutes, countdownB, auditDuration, delayCycle, quoteMode, quoteStart, quoteEnd, minBuyers, respFile, ft.party]);
 
   useEffect(() => {
     onTradeDiff?.(tradeDiffs);
@@ -351,28 +356,28 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
       push('免租期', '前 0 / 后 1 个月', '前 ' + freeBefore + ' / 后 ' + freeAfter + ' 个月');
       push('租金递增', '不递增', INC_TEXT[rentInc]);
       push('月租金计价方式', '按每平方米 / 月', PRICING_TEXT[pricing]);
-      push('最低限价（月租金）', t.limitMonthly, limitMonthly, pricing === 'perSqmMonth' ? ' 元/平方米/月' : ' 元/月');
+      push('底价（月租金）', t.limitMonthly, limitMonthly, pricing === 'perSqmMonth' ? ' 元/平方米/月' : ' 元/月');
     }
-    if (isAuction) push('竞价涨价基数（原加价幅度）', '500', stepPrice, ' 元');
+    if (isAuction) push('加价幅度', '500', stepPrice, ' 元');
     if (!isLease) {
-      push(isAuction ? '竞价起始价' : '起始价格 / 限价', t.price, salePrice, ' 元');
-      if (evalPrice) rows.push(['评估价', '—', evalPrice + ' 元']);
+      push('底价', t.price, salePrice, ' 元');
     }
-    push('竞买方用户类型要求', '仅企业用户', USER_TYPE_TEXT[userType]);
-    push('竞买要求', '需具备合法经营资质，不接受联合体报名。', saleReq);
+    push(ft.party + '用户类型要求', '仅企业用户', USER_TYPE_TEXT[userType]);
+    push('其他' + ft.party + '要求', '需具备合法经营资质，不接受联合体报名。', saleReq);
     push('必传资质上传要求', '营业执照副本扫描件', quals.join('、') || '（无）');
-    push('原承租人优先权', '未启用', priorityOn ? '启用' : '未启用');
-    if (priorityOn) push('优先权人', '—', (prio.inLibrary ? '在库：' : '不在库：') + (prio.name || '（待录入）'));
-    push('保证金金额', '20000', depositAmt, ' 元');
-    /* 保证金设置（D-17：整体下沉标的信息，逐标的设置） */
-    push('保证金缴纳方式', '电子保函（推荐）', depositPay);
-    if (depositPay !== '无') {
+    push('原承租人优先承租权', '未启用', priorityOn ? '启用' : '未启用');
+    if (priorityOn) push('原承租人', '—', prio.name || '（待录入）');
+    push('是否缴纳保证金', '是', depositRequired ? '是' : '否');
+    if (depositRequired) {
+      push(ft.deposit + '金额', '20000', depositAmt, ' 元');
+      /* 保证金设置（D-17：整体下沉标的信息，逐标的设置） */
+      push(ft.deposit + '缴纳方式', '电子保函（推荐）', depositPay);
       push('开户行', '中国银行重庆渝中支行', depositAccount.bank);
       push('账户名', '渝中区国有资本投资运营有限公司', depositAccount.name);
       push('账号', '1234 5678 9012 3456 789', depositAccount.no);
     }
     return rows;
-  }, [t, isLease, isAuction, name, category, area, addr, loc, desc, imgCount, leaseMonths, freeBefore, freeAfter, rentInc, pricing, limitMonthly, stepPrice, salePrice, evalPrice, depositAmt, userType, saleReq, quals, priorityOn, prio, depositPay, depositAccount]);
+  }, [t, isLease, isAuction, name, category, area, addr, loc, desc, imgCount, leaseMonths, freeBefore, freeAfter, rentInc, pricing, limitMonthly, stepPrice, salePrice, depositRequired, depositAmt, userType, saleReq, quals, priorityOn, prio, depositPay, depositAccount]);
 
   useEffect(() => {
     onDiff?.(diffs);
@@ -385,15 +390,17 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
       <FI label="竞价方式" required wide locked={late}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 12 }}>
           <ModeCard
-            title="一次性报价"
-            desc="竞买人各自提交密封报价，互相不可见；成交方式可选报价最高或评分最高。"
+            title={'一次报价（' + (winRule === 'score' ? '综合评审' : '价高者得') + '）'}
+            desc={winRule === 'score'
+              ? '参与主体须在指定报价时段内提交有效报价，成交原则为综合评审得分最高者得。'
+              : '参与主体须在指定报价时段内提交有效报价，成交原则为价高者得。'}
             active={bidMode === 'one-time'}
             disabled={late}
             onClick={() => switchMode('one-time')}
           />
           <ModeCard
-            title="在线公开竞价"
-            desc="竞买人报名审核通过后进入竞拍大厅，多轮实时公开竞价，当前最高价对所有竞买人可见。"
+            title="在线竞价"
+            desc={ft.party + '报名审核通过后进入竞拍大厅，多轮实时公开竞价，当前最高价对所有' + ft.party + '可见。'}
             active={bidMode === 'auction'}
             disabled={late}
             onClick={() => switchMode('auction')}
@@ -401,21 +408,21 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
         </div>
       </FI>
       {!isAuction && (
-        <FI label="成交方式" required wide locked={late} help="评分最高启用后，评审环节与响应文件必传自动开启且不可关闭">
+        <FI label="成交方式" required wide locked={late} help="评分最高启用后，评审环节与响应文件必传自动开启且不可关闭（方式名称显示为一次报价（综合评审））">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 12 }}>
             <ModeCard
               title="报价最高"
-              desc="价高者得：报价最高且满足成交条件的竞买方成交。"
+              desc={'价高者得：报价最高且满足成交条件的' + ft.party + '成交（方式名称：一次报价（价高者得））。'}
               active={(winRule || 'price') === 'price'}
               disabled={late}
               onClick={() => setWinRule('price')}
             />
             <ModeCard
               title="评分最高"
-              desc="评审综合得分最高者成交（原综合评分）；启用后评审环节与响应文件必传自动开启且不可关闭。"
+              desc="评审综合得分最高者成交（方式名称：一次报价（综合评审））；启用后评审环节与响应文件必传自动开启且不可关闭。"
               active={winRule === 'score'}
               disabled={late}
-              onClick={() => { setWinRule('score'); setReviewNeed('yes'); setRespFile(true); }}
+              onClick={() => { setWinRule('score'); setRespFile(true); }}
             />
           </div>
         </FI>
@@ -442,7 +449,7 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
       )}
       {isAuction && (
         <>
-          <FI label="成交原则"><div style={{ fontSize: 14, lineHeight: '22px' }}>至少一人报名一人出价，且满足成交条件；报价最高成为竞买方</div></FI>
+          <FI label="成交原则"><div style={{ fontSize: 14, lineHeight: '22px' }}>至少一人报名一人出价，且满足成交条件；报价最高成为成交方</div></FI>
           <FI label="成交方式"><div style={{ fontSize: 14 }}>{rules.winRule(bidMode, winRule)}</div></FI>
         </>
       )}
@@ -468,7 +475,7 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
         </div>
       </FI>
       <FI label="详细地址" required locked={late}><input style={inputCls(late)} value={addr} placeholder="不超过 200 个字符" readOnly={late} onChange={(e) => setAddr(e.target.value)} /></FI>
-      <FI label="标的描述（富文本）" required wide locked={late}>
+      <FI label="标的描述" required wide locked={late}>
         <Input.TextArea style={{ minHeight: 120 }} value={desc} disabled={late} onChange={(e) => setDesc(e.target.value)} />
       </FI>
       {/* 标的图片（2026-11-26 用户裁决：与发布页共用单源 trade-fields.tsx，样式统一） */}
@@ -479,7 +486,7 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
         help="单张 ≤5MB、最多 10 张，支持 JPG / PNG"
       />
 
-      {/* ③ 竞价设置（在线公开竞价）/ 价格设置（一次性报价）；资产租赁的租赁设置字段并入本分区 */}
+      {/* ③ 竞价设置（在线竞价）/ 价格设置（一次报价）；资产租赁的租赁设置字段并入本分区 */}
       <FsTitle n={3} title={isAuction ? '竞价设置' : '价格设置'} id="sec-price" />
       {isLease && (
         <>
@@ -505,46 +512,41 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
               <Radio value="year">按年递增</Radio>
             </Radio.Group>
           </FI>
-          <FI label="月租金计价方式" locked={late} help="切换后下方「最低限价（月租金）」单位与底价公式同步变化，须重新录入">
+          <FI label="月租金计价方式" locked={late} help="切换后下方「底价（月租金）」单位与底价公式同步变化，须重新录入">
             <Radio.Group disabled={late} value={pricing} onChange={(e) => setPricing(e.target.value)}>
               <Radio value="perSqmMonth">按每平方米 / 月</Radio>
               <Radio value="perAreaMonth">按总面积（{t.area} 平方米）/ 月</Radio>
             </Radio.Group>
           </FI>
-          <FI label="最低限价（月租金）" required locked={late}>
+          <FI label="底价（月租金）" required locked={late}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 320 }}>
               <input style={{ ...inputCls(late), flex: 1, minWidth: 0 }} type="number" value={limitMonthly} readOnly={late} onChange={(e) => setLimitMonthly(e.target.value)} />
               <span style={unitCls}>{pricing === 'perSqmMonth' ? '元 / 平方米 / 月' : '元 / 月'}</span>
             </div>
           </FI>
-          <FI label="最低限价（总价）" required help="按底价公式自动计算：租赁面积 × 租赁时长 × 最低限价（月租金）">
+          <FI label="底价（总价）" required help="按底价公式自动计算：租赁面积 × 租赁时长 × 底价（月租金）">
             <div style={{ fontSize: 14 }}>{t.limitTotal}</div>
           </FI>
-          {isAuction && (
-            <FI label="竞价起始价" required help="按底价公式自动计算">
-              <div style={{ fontSize: 14 }}>{t.limitTotal}</div>
-            </FI>
-          )}
         </>
       )}
       {isAuction && (
         <>
           {!isLease && (
-            <FI label="竞价起始价" required locked={late}>
+            <FI label="底价" required locked={late}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 320 }}>
                 <input style={{ ...inputCls(late), flex: 1, minWidth: 0 }} type="number" value={salePrice} readOnly={late} onChange={(e) => setSalePrice(e.target.value)} />
                 <span style={unitCls}>元</span>
               </div>
             </FI>
           )}
-          <FI label="竞价涨价基数（原加价幅度）" locked={late} help="每次出价须比当前最高价高出此金额；单次涨幅须为竞价涨价基数的整数（1~9）倍">
+          <FI label="加价幅度" locked={late} help="每次出价须比当前最高价高出此金额；单次涨幅须为加价幅度的整数（1~9）倍">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 260 }}>
               <input style={inputCls(late)} type="number" value={stepPrice} readOnly={late} onChange={(e) => setStepPrice(e.target.value)} /><span style={unitCls}>元</span>
             </div>
           </FI>
           <FI
-            label="推荐涨价基数"
-            help="涨价基数说明：1.竞买方单次报价涨幅须为竞价涨价基数的整数（1~9）倍；2.为提升报价效率，引入充分竞争，建议竞价涨价基数设置为包底价的0.1%~1%"
+            label="推荐加价幅度"
+            help={'加价幅度说明：1.' + ft.party + '单次报价涨幅须为加价幅度的整数（1~9）倍；2.为提升报价效率，引入充分竞争，建议加价幅度设置为底价的0.1%~3%'}
           >
             <div style={{ fontSize: 14 }}>{isLease ? t.recBase : recBaseOf(Number(salePrice) || 0)}</div>
           </FI>
@@ -553,46 +555,17 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
       {!isLease && (
         <>
           {!isAuction && (
-            <FI label="起始价格 / 限价" required locked={late}>
+            <FI label="底价" required locked={late}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 320 }}>
                 <input style={{ ...inputCls(late), flex: 1, minWidth: 0 }} type="number" value={salePrice} readOnly={late} onChange={(e) => setSalePrice(e.target.value)} />
                 <span style={unitCls}>元</span>
               </div>
             </FI>
           )}
-          <FI label="评估价" help="可选，用于评估成交合理性">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 320 }}>
-              <input style={inputCls(late)} type="number" value={evalPrice} readOnly={late} onChange={(e) => setEvalPrice(e.target.value)} />
-              <span style={unitCls}>元</span>
-            </div>
-          </FI>
         </>
       )}
 
-      {/* ④ 相关附件（标的级，随分区收入标的信息面板） */}
-      <FsTitle n={4} title="相关附件" id="sec-attach" />
-      <FI label="相关附件" wide locked={late} help="单个 ≤20MB">
-        <div style={{ fontSize: 13, lineHeight: '30px' }}>
-          {attaches.length ? (
-            attaches.map(([n, sz], i) => (
-              <div key={n}>
-                {n}　<span style={{ color: 'rgba(0,0,0,.45)' }}>{sz}</span>　
-                <a
-                  style={{ color: '#1677ff' }}
-                  onClick={() => { setAttaches((list) => list.filter((_, j) => j !== i)); message.success('已移除附件'); }}
-                >
-                  移除
-                </a>
-              </div>
-            ))
-          ) : (
-            <div style={{ color: 'rgba(0,0,0,.45)' }}>暂无附件</div>
-          )}
-        </div>
-        <Button type="primary" style={{ marginTop: 8, alignSelf: 'flex-start' }} disabled={late} onClick={() => setAttaches((list) => [...list, ['补遗附件-' + (list.length + 1) + '.pdf', '520 KB']])}>＋ 上传附件</Button>
-      </FI>
-
-      {/* ⑤/⑥ 报名设置与竞价时间（在线公开竞价）／⑤ 报价时间（一次性报价）；延期类型下时间字段可改 */}
+      {/* ⑤/⑥ 报名设置与竞价时间（在线竞价）／⑤ 报价时间（一次报价）；延期类型下时间字段可改 */}
       {isAuction ? (
         <>
           <FsTitle n={5} id="sec-time" title="报名设置" extra={<span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>延期类型下本区可改，仅对本标的生效</span>} />
@@ -603,18 +576,20 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
                 mode={signupStartMode}
                 start={toLocal(signupStart)}
                 disabled={late}
+                before={signupEnd}
                 onChange={(p) => {
                   if (p.signupStartMode !== undefined) setSignupStartMode(p.signupStartMode);
                   if (p.signupStart !== undefined) { setSignupStart(fromLocal(p.signupStart)); setTimeWarn(true); }
                 }}
               />
               <FI label="报名截止时间" required locked={late} help="已有报名时调整须给出确认提示">
-                <Input style={{ maxWidth: 260 }} type="datetime-local" value={toLocal(signupEnd)} title="须晚于报名开始时间" onChange={(e) => { setSignupEnd(fromLocal(e.target.value)); setTimeWarn(true); }} />
+                <DateTimeField value={signupEnd} after={signupStart} before={auditEnd} title="须晚于报名开始时间" onChange={(v) => { setSignupEnd(v); setTimeWarn(true); }} />
               </FI>
               <FI label="报名审核起止时间" wide locked={late} help="审核开始＝报名截止（自动带入，只读）；审核截止可改，须晚于报名截止">
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <Input value="2026-10-09 17:00" disabled />
-                  <Input type="datetime-local" value={toLocal(auditEnd)} onChange={(e) => { setAuditEnd(fromLocal(e.target.value)); setTimeWarn(true); }} />
+                  {/* 审核开始＝报名截止（自动带入，只读展示） */}
+                  <DateTimeField value={signupEnd} disabled />
+                  <DateTimeField value={auditEnd} after={signupEnd} before={bidStart} onChange={(v) => { setAuditEnd(v); setTimeWarn(true); }} />
                 </div>
               </FI>
               {late && (
@@ -628,7 +603,7 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
               )}
             </>
           ) : (
-            /* 倒计时竞价〔长期挂网〕：报名开始时间与固定期限一致 + 报名倒计时 + 资格预审时长（共用单源） */
+            /* 倒计时竞价〔长期挂网〕：报名开始时间与固定期限一致 + 报名倒计时 + 资格审核时长（共用单源） */
             <SignupStartFields
               mode={signupStartMode}
               start={toLocal(signupStart)}
@@ -655,7 +630,7 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
           {auctionSub === 'standard' ? (
             <>
               <FI label="竞价开始时间" required locked={late} help="手动录入、系统不自动顺延；须晚于新的报名审核截止时间">
-                <Input style={{ maxWidth: 260 }} type="datetime-local" value={toLocal(bidStart)} title="可选范围 9:00~18:00" onChange={(e) => { setBidStart(fromLocal(e.target.value)); setTimeWarn(true); }} />
+                <DateTimeField value={bidStart} after={auditEnd} hourRange={['9:00', '18:00']} title="可选范围 9:00~18:00" onChange={(v) => { setBidStart(v); setTimeWarn(true); }} />
               </FI>
               <FI label="竞价时长" required locked={late} help="竞拍大厅开放后的竞价持续时长，不能短于 1 小时">
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', maxWidth: 320 }}>
@@ -695,13 +670,13 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
           </FI>
           <FI label="报价开始时间" required locked={late}>
             {quoteMode === 'spec' ? (
-              <Input style={{ maxWidth: 260 }} type="datetime-local" value={toLocal(quoteStart)} title="须早于报价截止时间" onChange={(e) => { setQuoteStart(fromLocal(e.target.value)); setTimeWarn(true); }} />
+              <DateTimeField value={quoteStart} before={quoteEnd} title="须早于报价截止时间" onChange={(v) => { setQuoteStart(v); setTimeWarn(true); }} />
             ) : (
               <Input style={{ maxWidth: 260 }} value="公告发布后" disabled />
             )}
           </FI>
           <FI label="报价截止时间" required locked={late} help="已有报名 / 报价时调整须给出确认提示">
-            <Input style={{ maxWidth: 260 }} type="datetime-local" value={toLocal(quoteEnd)} title="须晚于报价开始时间" onChange={(e) => { setQuoteEnd(fromLocal(e.target.value)); setTimeWarn(true); }} />
+            <DateTimeField value={quoteEnd} after={quoteStart} title="须晚于报价开始时间" onChange={(v) => { setQuoteEnd(v); setTimeWarn(true); }} />
           </FI>
           <Alert type="info" showIcon style={{ marginLeft: 160, maxWidth: 720, marginBottom: 12 }} message={<>建议公示期不少于 <b>7 日</b>；报价截止到点自动截止。</>} />
         </>
@@ -710,25 +685,19 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
         <Alert type="warning" showIcon style={{ marginLeft: 160, maxWidth: 720, marginBottom: 12 }} message={<>已产生报名 / 报价记录，修改时间将影响已报名 / 报价用户。</>} />
       )}
 
-      {/* ⑥ 成交规则（仅一次性报价；编号随分区动态顺延） */}
+      {/* ⑥ 成交规则（仅一次报价；编号随分区动态顺延） */}
       {!isAuction && (
         <>
           <FsTitle n={nRule} id="sec-rule" title="成交规则" extra={<span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>报价截止后判定</span>} />
-          <FI label="参与且满足要求竞买方（不少于）" required locked={late} help="报价截止后逐标的判定，不足则本标的自动废标">
+          <FI label="参与且满足要求竞租方/竞买方（不少于）" required locked={late} help="报价截止后逐标的判定，不足则本标的自动废标">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 200 }}>
               <InputNumber min={1} style={{ flex: 1 }} value={Number(minBuyers)} disabled={late} onChange={(v) => setMinBuyers(String(Number(v) || 1))} />
               <span style={unitCls}>家</span>
             </div>
           </FI>
-          <FI label="是否存在评审环节" required locked={late}>
-            <Radio.Group disabled={late} value={reviewNeed} onChange={(e) => setReviewNeed(e.target.value)}>
-              <Radio value="yes">是</Radio>
-              <Radio value="no">否</Radio>
-            </Radio.Group>
-          </FI>
-          <FI label="响应文件是否必须上传" locked={late}>
+          <FI label="响应文件" locked={late}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Switch disabled={late} checked={respFile} onChange={setRespFile} /><span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>默认否</span>
+              <Switch disabled={late || winRule === 'score'} checked={winRule === 'score' ? true : respFile} onChange={setRespFile} /><span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>{winRule === 'score' ? '综合评审强制必传' : '默认否'}</span>
             </div>
           </FI>
           <FI label="成交方式">
@@ -737,16 +706,13 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
         </>
       )}
 
-      {/* ⑦ 竞买要求（保证金设置独立分区，在其后） */}
-      <FsTitle n={nReq} title="竞买要求" id="sec-req" />
-      <FI label="竞买方用户类型要求" required locked={late}>
+      {/* ⑦ 竞租方 / 竞租方/竞买方要求（保证金设置独立分区，在其后） */}
+      <FsTitle n={nReq} title={ft.party + '要求'} id="sec-req" />
+      <FI label={ft.party + '用户类型要求'} required locked={late}>
         <Radio.Group disabled={late} value={userType} onChange={(e) => setUserType(e.target.value)}>
           <Radio value="ent">仅企业用户</Radio>
           <Radio value="both">企业用户或个人用户</Radio>
         </Radio.Group>
-      </FI>
-      <FI label="竞买要求" locked={late}>
-        <Input.TextArea rows={2} value={saleReq} disabled={late} onChange={(e) => setSaleReq(e.target.value)} />
       </FI>
       <FI label="必传资质上传要求" wide locked={late}>
         <div style={{ fontSize: 13, lineHeight: '28px' }}>
@@ -755,7 +721,7 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0' }}>
                 <span style={{ flex: 1 }}>{q}</span>
                 <Button type="primary" size="small" disabled={late} onClick={() => setQualOpen(true)}>
-                  修改
+                  编辑
                 </Button>
                 <Button
                   className="btn-danger-tint"
@@ -763,7 +729,7 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
                   disabled={late}
                   onClick={() => { setQuals((list) => list.filter((_, j) => j !== i)); message.success('已移除资质要求'); }}
                 >
-                  删除
+                  移除
                 </Button>
               </div>
             ))
@@ -775,13 +741,13 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
           ＋ 新增资质上传要求
         </Button>
       </FI>
-      <FI label="原承租人优先权" locked={late} help="＝是时「优先权人」必填；同价（同分）时原承租人优先">
+      <FI label="原承租人优先承租权" locked={late} help="＝是时须填写原承租人；同等条件下优先承租">
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <Switch checked={priorityOn} disabled={late} onChange={(v) => setPriorityOn(v)} />
           <span style={{ fontSize: 14 }}>{priorityOn ? '启用' : '未启用'}</span>
         </div>
       </FI>
-      {/* 2026-11-23 C-97：在线公开竞价亦可启用（竞拍大厅侧优先权人按最高价等价出价，另一服务实施）；录入与公告发布页共用组件全量对齐（C-86） */}
+      {/* 2026-11-23 C-97：在线竞价亦可启用（竞拍大厅侧原承租人按最高价等价出价，另一服务实施）；录入与公告发布页共用组件全量对齐（C-86） */}
       {priorityOn && (
         <PriorityTenantFields
           buyerType={userType === 'both' ? 'both' : 'enterprise'}
@@ -790,24 +756,33 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
           onChange={setPrio}
         />
       )}
-      <Alert type="info" showIcon style={{ marginLeft: 160, maxWidth: 720, marginBottom: 12 }} message={<>在线公开竞价亦可启用原承租人优先权（竞拍大厅中优先权人按当前最高价等价出价、不加价）；一次性报价（含评分最高成交）标的在补遗中可变更该设置。</>} />
+      <FI label={'其他' + ft.party + '要求'} locked={late}>
+        <Input.TextArea rows={2} value={saleReq} disabled={late} onChange={(e) => setSaleReq(e.target.value)} />
+      </FI>
+      <Alert type="info" showIcon style={{ marginLeft: 160, maxWidth: 720, marginBottom: 12 }} message={<>在线竞价亦可启用原承租人优先承租权（竞拍大厅中原承租人按当前最高价等价出价、不加价）；一次报价（含综合评审）标的在更正中可变更该设置。</>} />
 
-      {/* ⑧ 保证金设置 */}
-      <FsTitle n={nDeposit} title="保证金设置" id="sec-deposit" />
-      <FI label="保证金缴纳方式" required locked={late} help="选「无」时本标的无需缴纳保证金、无需录入收款账户">
-        <Radio.Group disabled={late} value={depositPay} onChange={(e) => setDepositPay(e.target.value)}>
-          <Radio value="电子保函（推荐）">电子保函（推荐）</Radio>
-          <Radio value="转账">转账</Radio>
-          <Radio value="无">无</Radio>
+      {/* ⑧ 竞租 / 竞买保证金（2026-12-25 Q6 / Q12） */}
+      <FsTitle n={nDeposit} title={ft.deposit} id="sec-deposit" />
+      <FI label="是否缴纳保证金" required locked={late}>
+        <Radio.Group disabled={late} value={depositRequired ? 'yes' : 'no'} onChange={(e) => setDepositRequired(e.target.value === 'yes')}>
+          <Radio value="yes">是</Radio>
+          <Radio value="no">否</Radio>
         </Radio.Group>
       </FI>
-      <FI label="保证金金额" required locked={late} help="缴纳方式＝「无」时无需录入">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 260 }}>
-          <input style={inputCls(late)} type="number" value={depositAmt} readOnly={late} onChange={(e) => setDepositAmt(e.target.value)} /><span style={unitCls}>元</span>
-        </div>
-      </FI>
-      {depositPay !== '无' && (
+      {depositRequired && (
         <>
+          <FI label={ft.deposit + '缴纳方式'} required locked={late}>
+            <Radio.Group disabled={late} value={depositPay} onChange={(e) => setDepositPay(e.target.value)}>
+              <Radio value="电子保函（推荐）">电子保函（推荐）</Radio>
+              <Radio value="转账">转账</Radio>
+              <Radio value="以上全部方式">以上全部方式</Radio>
+            </Radio.Group>
+          </FI>
+          <FI label={ft.deposit + '金额'} required locked={late}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 260 }}>
+              <input style={inputCls(late)} type="number" value={depositAmt} readOnly={late} onChange={(e) => setDepositAmt(e.target.value)} /><span style={unitCls}>元</span>
+            </div>
+          </FI>
           <FI label="开户行" required locked={late}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 420 }}>
               <input style={{ ...inputCls(late), flex: 1, minWidth: 0 }} value={depositAccount.bank} readOnly={late} onChange={(e) => setDepositAccount((a) => ({ ...a, bank: e.target.value }))} />
@@ -823,6 +798,29 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
         </>
       )}
 
+      {/* 相关附件（2026-12-25 Q8：附件分区放页面最后） */}
+      <FsTitle n={nDeposit + 1} title="相关附件" id="sec-attach" />
+      <FI label="相关附件" wide locked={late} help="单个 ≤20MB">
+        <div style={{ fontSize: 13, lineHeight: '30px' }}>
+          {attaches.length ? (
+            attaches.map(([n, sz], i) => (
+              <div key={n}>
+                {n}　<span style={{ color: 'rgba(0,0,0,.45)' }}>{sz}</span>　
+                <a
+                  style={{ color: '#1890ff' }}
+                  onClick={() => { setAttaches((list) => list.filter((_, j) => j !== i)); message.success('已移除附件'); }}
+                >
+                  移除
+                </a>
+              </div>
+            ))
+          ) : (
+            <div style={{ color: 'rgba(0,0,0,.45)' }}>暂无附件</div>
+          )}
+        </div>
+        <Button type="primary" style={{ marginTop: 8, alignSelf: 'flex-start' }} disabled={late} onClick={() => setAttaches((list) => [...list, [(late ? '延期附件-' : '更正附件-') + (list.length + 1) + '.pdf', '520 KB']])}>＋ 上传附件</Button>
+      </FI>
+
       {/* 切换竞价模式确认 */}
       <Modal
         open={modeModal}
@@ -833,7 +831,7 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
         onCancel={() => setModeModal(false)}
       >
         <p>切换后：报名 / 报价门槛、时间设置与竞价参数将按新竞价模式联动重算。</p>
-        <p style={{ color: 'rgba(0,0,0,.65)' }}>切换须满足更正补遗门槛：该标的「无有效报名、无有效报价」，报名 / 报价是否已截止不影响判断（C-93）。</p>
+        <p style={{ color: 'rgba(0,0,0,.65)' }}>切换须满足更正门槛：该标的「无有效报名、无有效报价」，报名 / 报价是否已截止不影响判断。</p>
       </Modal>
 
       {/* 必传资质上传要求设置弹窗（与公告发布页共用，2026-11-20 用户裁决统一体验） */}
@@ -852,73 +850,271 @@ function TargetForm({ t, late, isLease, bidMode, setBidMode, auctionSub, setAuct
   );
 }
 
+/** 2026-12-24：由当前标的变更字段构建字段级复制分区（与公告发布页共用 copySections 口径，2026-12-25 按流转方式动态术语） */
+function copySectionsForDiffs(srcFields: Record<string, string>, flowMode: 'lease' | 'dispose'): {
+  sections: CopySection[];
+  labelByKey: Map<string, string>;
+} {
+  const labelByKey = new Map<string, string>();
+  const matched = new Set<string>();
+  const sections: CopySection[] = buildCopySections(flowMode).map((s) => ({
+    ...s,
+    fields: s.fields.filter((f) => {
+      const label = [f.label, ...(f.aliases || [])].find((l) => srcFields[l] !== undefined);
+      if (!label) return false;
+      labelByKey.set(f.key, label);
+      matched.add(label);
+      return true;
+    }),
+  })).filter((s) => s.fields.length > 0);
+  const extra = Object.keys(srcFields).filter((k) => !matched.has(k));
+  if (extra.length) {
+    sections.push({
+      key: 'other',
+      label: '其他变更字段',
+      fields: extra.map((label): CopyField => {
+        labelByKey.set(label, label);
+        return { key: label, label, scope: 'all' };
+      }),
+    });
+  }
+  return { sections, labelByKey };
+}
+
+/** 由标的行取竞价方式/竞价模式（域名与发布页同源） */
+function modeOfRow(r: TargetRow): ModeInfo {
+  const bt = batches.list()[r.g.pIdx]?.targets?.[r.tIdx];
+  return {
+    mode: bt?.mode === 'one-time' ? 'one-time' : 'auction',
+    auctionSubMode: bt?.auctionSubMode,
+    winRule: bt?.winRule,
+  };
+}
+
+/** 取消禁选原因（按标的当前环节派生）：一次报价已开标 / 在线竞价已开始竞拍 */
+function cancelBlockReason(r: TargetRow): string | null {
+  const st = r.status;
+  if (String(r.g.bid).indexOf('一次报价') >= 0) {
+    if (['待评审', '待确认开标结果', '待发布结果', '已发布结果公告'].includes(st)) {
+      return '一次报价标的已开标（价格已公开），不可取消';
+    }
+  } else if (['竞价中', '待确认竞价结果', '竞拍结束', '已发布结果公告'].includes(st)) {
+    return '在线竞价标的已开始竞拍，不可取消';
+  }
+  return null;
+}
+
+/** 标的选择表格：更正/延期步骤 1 与取消页「选择取消标的」共用；取消页传 reasonValue/onReasonChange 显示末列取消原因 */
+function TargetSelectTable({ rows, selectedNos, onChange, disabledReason, selectableNos, reasonValue, onReasonChange }: {
+  rows: TargetRow[];
+  selectedNos: string[];
+  onChange: (nos: string[]) => void;
+  disabledReason?: (r: TargetRow) => string | null;
+  selectableNos?: string[];
+  reasonValue?: (r: TargetRow) => string;
+  onReasonChange?: (no: string, v: string) => void;
+}) {
+  const selectable = selectableNos || rows.filter((r) => !disabledReason?.(r)).map((r) => r.no);
+  const checkedCount = selectable.filter((no) => selectedNos.includes(no)).length;
+  const allChecked = selectable.length > 0 && checkedCount === selectable.length;
+  const toggle = (no: string, checked: boolean) =>
+    onChange(checked ? Array.from(new Set([...selectedNos, no])) : selectedNos.filter((x) => x !== no));
+  return (
+    <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse', border: '1px solid #f0f0f0' }}>
+      <thead>
+        <tr style={{ background: '#fafafa', color: 'rgba(0,0,0,.65)' }}>
+          <th style={{ textAlign: 'left', padding: '10px 12px', width: 56 }}>
+            <Checkbox
+              indeterminate={checkedCount > 0 && !allChecked}
+              checked={allChecked}
+              disabled={!selectable.length}
+              onChange={(e) => onChange(e.target.checked ? selectable : [])}
+            />
+          </th>
+          <th style={{ textAlign: 'left', padding: '10px 12px', width: 170 }}>标的编号</th>
+          <th style={{ textAlign: 'left', padding: '10px 12px' }}>标的名称</th>
+          <th style={{ textAlign: 'left', padding: '10px 12px', width: 130 }}>竞价方式</th>
+          <th style={{ textAlign: 'left', padding: '10px 12px', width: 280 }}>当前状态</th>
+          {reasonValue && <th style={{ textAlign: 'left', padding: '10px 12px', width: 240 }}>取消原因</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => {
+          const reason = disabledReason?.(r) || null;
+          const checked = selectedNos.includes(r.no);
+          return (
+            <tr
+              key={r.no}
+              onClick={(e) => {
+                /* 2026-12-25 用户裁决：点击「当前状态」「取消原因」列（含输入框，含禁用态/拖选）不影响标的选中状态 */
+                if ((e.target as HTMLElement).closest('[data-col="status"], [data-col="reason"], input, textarea, button, a, label')) return;
+                if (!reason) toggle(r.no, !checked);
+              }}
+              style={{ borderTop: '1px solid #f0f0f0', cursor: reason ? 'not-allowed' : 'pointer', background: checked ? '#e6f7ff' : '#fff' }}
+            >
+              <td style={{ padding: '10px 12px' }} onClick={(e) => e.stopPropagation()}>
+                <Checkbox disabled={!!reason} checked={checked} onChange={(e) => toggle(r.no, e.target.checked)} />
+              </td>
+              <td style={{ padding: '10px 12px', color: 'rgba(0,0,0,.65)' }}>{r.no}</td>
+              <td style={{ padding: '10px 12px' }}>{r.name}</td>
+              <td style={{ padding: '10px 12px', color: 'rgba(0,0,0,.65)' }}>{r.g.bid}</td>
+              <td data-col="status" style={{ padding: '10px 12px' }} onClick={(e) => e.stopPropagation()}>
+                {reason ? <span style={{ color: '#ff4d4f' }}>{reason}</span> : <Tag color={STATUS_COLOR[r.statusCls]}>{r.status}</Tag>}
+              </td>
+              {reasonValue && (
+                <td data-col="reason" style={{ padding: '10px 12px' }} onClick={(e) => e.stopPropagation()}>
+                  <Input
+                    size="small"
+                    disabled={!!reason || !selectedNos.includes(r.no)}
+                    value={reasonValue(r)}
+                    placeholder={reason ? '不可取消' : !selectedNos.includes(r.no) ? '勾选后可填写' : '请填写取消原因'}
+                    onChange={(e) => onReasonChange?.(r.no, e.target.value)}
+                  />
+                </td>
+              )}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+type TargetDiffs = { target: DiffRow[]; trade: DiffRow[] };
+
+/** 由标的所属分组编号取批次级项目名称（DemoRow 不含该字段） */
+const projectNameOf = (r?: TargetRow) => {
+  if (!r) return '';
+  const p = batches.list().find((x) => x.groupNo === r.groupNo);
+  return p?.projectName || '';
+};
+
 export function AddendumPage() {
   const navigate = useNavigate();
   const [sp] = useSearchParams();
-  /** 目标标的（REQ-V4-10：补遗仅针对单个标的；?no= / &target= 直入即锁定，未带参数时步骤 1 选择） */
-  const [selNo, setSelNo] = useState(sp.get('no') || sp.get('target') || '');
-  const [step, setStep] = useState(1);
-  const [type, setType] = useState<AddType | null>((sp.get('type') as AddType) || null);
-  const [bidClosed, setBidClosed] = useState(false);
-  /** 演示开关：该标的已产生有效报名 / 报价（C-93 更正门槛的拒绝态） */
-  const [hasSignupQuote, setHasSignupQuote] = useState(false);
+  /** 入口来源：target＝标的列表/标的详情进入（默认仅当前标的）；project＝项目列表进入（默认全部标的） */
+  const from = sp.get('from') === 'target' ? 'target' : 'project';
+  const initType = (sp.get('type') as AddType) || null;
+  const initNo = sp.get('no') || sp.get('target') || '';
+  const allRows = useMemo(() => targetRows(), []);
+  /** 本批次标的集合：由 ?no= 定位所属批次，未带参数取全部 */
+  const batchRows = useMemo(() => {
+    const g = initNo ? findTargetRow(initNo)?.g : null;
+    return g ? allRows.filter((r) => r.g.pIdx === g.pIdx) : allRows;
+  }, [allRows, initNo]);
+
+  /** 可取消标的：一次报价已开标 / 在线竞价已开始竞拍的标的禁止取消 */
+  const cancellableNos = useMemo(
+    () => batchRows.filter((r) => !cancelBlockReason(r)).map((r) => r.no),
+    [batchRows],
+  );
+  /** 更正/延期进入编辑的标的：标的列表默认当前标的，项目列表默认不选；单标的直接选中 */
+  const [pickedNos, setPickedNos] = useState<string[]>(() =>
+    batchRows.length === 1 ? [batchRows[0].no] : from === 'target' && initNo ? [initNo] : [],
+  );
+  const [selNo, setSelNo] = useState(initNo || pickedNos[0] || batchRows[0]?.no || '');
+  /** 取消直达编辑页；更正/延期多标的先选标的，仅 1 个标的直达编辑页 */
+  const [step, setStep] = useState(() =>
+    !initType || (initType !== 'cancel' && batchRows.length > 1) ? 1 : 2,
+  );
+  const [type, setType] = useState<AddType | null>(initType);
+  /** 取消类型：勾选的标的（单标的默认该标的；标的列表默认当前标的；
+      2026-12-25 用户裁决：从项目列表进入多标的时不再默认全选，须自行勾选） */
+  const [cancelNos, setCancelNos] = useState<string[]>(() =>
+    batchRows.length === 1 ? batchRows.map((r) => r.no)
+      : from === 'target' && initNo ? (cancellableNos.includes(initNo) ? [initNo] : [])
+      : [],
+  );
+  /** 取消原因：统一原因 + 逐标的自定义原因（留空则沿用统一原因） */
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelReasons, setCancelReasons] = useState<Record<string, string>>({});
+  const [cancelModal, setCancelModal] = useState(false);
 
   /* 记忆化：targetRows() 每次调用都构造新数组/新行对象，若每渲染重建 row，
      demo→TargetForm diffs→onDiff 上报 会形成 setState 环（Maximum update depth exceeded） */
   const row = useMemo(() => findTargetRow(selNo), [selNo]);
-  /** 标的面板演示值（由选中标的派生）；标的面板编辑态在 TargetForm 内部自持并经 onDiff 上报 */
   const demo = useMemo(() => (row ? demoFor(row) : null), [row]);
 
-  /* 基础信息编辑值（初始＝公告原值） */
+  /* 项目级基础信息编辑值（2026-12-24 用户裁决：补遗更正可变更项目级基础信息，变更则为每个标的生成补遗公告） */
   const [reqSame, setReqSame] = useState(true);
   const [execContact, setExecContact] = useState('张明');
   const [execMobile, setExecMobile] = useState('138 8300 1021');
   const [rentContact, setRentContact] = useState('李强');
   const [rentMobile, setRentMobile] = useState('139 8300 2022');
-  /* 竞价方式 / 竞价模式由页面层持有（左侧二级导航随模式联动）；切换标的时重置为该标的原竞价方式 */
   const [bidMode, setBidMode] = useState<BidMode>('auction');
   const [auctionSub, setAuctionSub] = useState<'standard' | 'countdown'>('standard');
   useEffect(() => {
     if (demo) { setBidMode(demo.mode); setAuctionSub('standard'); }
   }, [demo]);
-  /* 流转方式（资产租赁 / 资产处置）：控制租赁字段显隐 */
   const isLease = row ? String(row.g.flow) !== '资产处置' : true;
-  const [agent, setAgent] = useState('重庆渝中招标代理有限公司');
-  /** 保证金缴纳方式（D-17：下沉标的信息，逐标的设置） */
+  const flowMode: 'lease' | 'dispose' = isLease ? 'lease' : 'dispose';
+  const ft = flowTerms(flowMode);
+  const orgTerms = ft;
+  const [agent, setAgent] = useState('重庆渝中租售代理有限公司');
   const [depositPay, setDepositPay] = useState('电子保函（推荐）');
-  /** 是否同步修改同批次其他标的（REQ-V4-16：默认＝否，仅本标的生效） */
-  const [syncBasic, setSyncBasic] = useState(false);
-  /** 项目名称（D-15：批次级，公告标题 / 分组展示名） */
-  const [projectName, setProjectName] = useState('');
-  /** 收付款账户（基础信息，REQ-V4-05，与发布页同源字段） */
+  /* 2026-12-25 用户裁决：更正 / 延期页面回显当前项目名称（原初始为空未显示）——
+     更正类型可在此基础上修改，延期类型只读展示；切换标的批次时同步为该批次项目名称 */
+  const curProjectName = projectNameOf(row);
+  const [projectName, setProjectName] = useState(curProjectName);
+  useEffect(() => {
+    setProjectName(curProjectName);
+  }, [curProjectName]);
   const [depositAccount, setDepositAccount] = useState({
     bank: '中国银行重庆渝中支行',
     name: '渝中区国有资本投资运营有限公司',
     no: '1234 5678 9012 3456 789',
   });
-  /** 租售方（组织机构选择器） */
   const [orgName, setOrgName] = useState('重庆市渝中区国有资产管理中心');
   const [orgOpen, setOrgOpen] = useState(false);
-  /** 附件（标的级，初始 2 个，上传/移除真实增减） */
   const [attaches, setAttaches] = useState<[string, string][]>([
     ['国有资产租赁合同（模板）.pdf', '286 KB'],
     ['资产权属证明扫描件.pdf', '1.4 MB'],
   ]);
-  const [cancelReason, setCancelReason] = useState('');
-  const [cancelModal, setCancelModal] = useState(false);
-  /** 标的面板上报的变更项 */
-  const [targetDiffs, setTargetDiffs] = useState<DiffRow[]>([]);
-  /** 标的交易设置上报的变更项 */
-  const [tradeDiffs, setTradeDiffs] = useState<DiffRow[]>([]);
+
+  /** 每个标的的变更项（key＝标的编号），由 TargetForm 上报；切换标的后保留 */
+  const [diffsByTarget, setDiffsByTarget] = useState<Record<string, TargetDiffs>>({});
+  const selNoRef = useRef(selNo);
+  selNoRef.current = selNo;
+  const handleTargetDiff = useCallback((rows: DiffRow[]) => {
+    const key = selNoRef.current;
+    setDiffsByTarget((prev) => {
+      const old = prev[key] || { target: [], trade: [] };
+      if (old.target.length === rows.length && old.target.every((r, i) => r.join('|') === rows[i].join('|'))) return prev;
+      return { ...prev, [key]: { ...old, target: rows } };
+    });
+  }, []);
+  const handleTradeDiff = useCallback((rows: DiffRow[]) => {
+    const key = selNoRef.current;
+    setDiffsByTarget((prev) => {
+      const old = prev[key] || { target: [], trade: [] };
+      if (old.trade.length === rows.length && old.trade.every((r, i) => r.join('|') === rows[i].join('|'))) return prev;
+      return { ...prev, [key]: { ...old, trade: rows } };
+    });
+  }, []);
+  /** 从已有标的带入：key＝标的编号 → 字段标签→新值 */
+  const [applyByTarget, setApplyByTarget] = useState<Record<string, Record<string, string>>>({});
+  const [applyVersion, setApplyVersion] = useState(0);
+  const [copyToOpen, setCopyToOpen] = useState(false);
+  const [copyTargetNos, setCopyTargetNos] = useState<string[]>([]);
+  const [copyFields, setCopyFields] = useState<string[]>([]);
+  const applyFields = applyByTarget[selNo];
 
   const cfg = type ? TYPE_CFG[type] : null;
   const late = type === 'late';
+  /** 2026-12-25 用户裁决：取消页仅 2 个步骤（填写取消内容 → 预览并发布；标的选择与取消原因在编辑区内完成）；
+      更正 / 延期仍 3 步（选择标的 → 填写{类型}内容 → 预览并发布） */
+  const stepNames = type === 'cancel'
+    ? ['填写取消内容', '预览并发布']
+    : ['选择标的', '填写' + (cfg ? cfg.name : '更正') + '内容', '预览并发布'];
+  /** 步骤条当前序号：取消编辑 step=2 对应第 1 步、预览 step=3 对应第 2 步 */
+  const stepCur = type === 'cancel' ? step - 1 : step;
+  /** 更正/延期页面只显示用户选择的标的；取消页显示全部标的供勾选并标示禁选原因 */
+  const editRows = useMemo(
+    () => (type === 'cancel' ? batchRows : batchRows.filter((r) => pickedNos.includes(r.no))),
+    [type, batchRows, pickedNos],
+  );
 
-  /* C-93：更正门槛＝该标的均无有效报名、无有效报价（时间是否截止不参与判断） */
-  const fixBlocked = hasSignupQuote || (demo ? demo.signupCnt + demo.quoteCnt > 0 : false);
-
-  /* 延期：本类型仅「时间设置」区可改，进入编辑步骤即定位到该区
-     （延后一帧执行：App 级「路由切换回到顶部」effect 在子组件 effect 之后运行，会覆盖定位） */
+  /* 延期：进入编辑步骤即定位到「时间设置」区 */
   useEffect(() => {
     if (type !== 'late' || step !== 2) return;
     const timer = window.setTimeout(() => {
@@ -927,78 +1123,202 @@ export function AddendumPage() {
     return () => window.clearTimeout(timer);
   }, [type, step]);
 
-  if (sp.get('type') && step === 1 && type && row) setStep(2);
-
-  const gotoStep = (n: number) => {
-    if (n === 2 && !row) { message.error('请先选择标的'); return; }
-    if (n === 2 && !type) { message.error('请先选择补遗类型'); return; }
-    setStep(n);
-    window.scrollTo({ top: 0 });
-  };
-
-  const publish = () => {
-    if (!row) return;
-    if (type === 'cancel') { setCancelModal(true); return; }
-    if (type === 'late') {
-      message.success('延期公告已发布：竞拍任务已同步更新，短信通知已发送给已报名竞买方，变更已写入流转记录');
-    } else {
-      message.success('补遗公告发布成功，标的信息已更新');
-    }
-    setTimeout(() => openTab('/admin/project-detail?no=' + row.no), 900);
-  };
-
-  /* ---------- 基础信息变更项（与公告原值比对，未修改不出现） ---------- */
+  /* ---------- 将生成公告的标的 ---------- */
   const pageDiffs = useMemo<DiffRow[]>(() => {
-    if (!type || !row) return [];
-    if (type === 'cancel') {
-      return [
-        ['标的状态', row.g.status, '作废'],
-        ['取消原因', '—', cancelReason || '（未填写）'],
-      ];
-    }
+    if (!type || type === 'cancel') return [];
     const rows: DiffRow[] = [];
     const push = (label: string, before: string | number, after: string | number) => {
       if (String(before) !== String(after)) rows.push([label, String(before), String(after)]);
     };
-    if (projectName) push('项目名称', demo?.name || row.name || '', projectName);
-    push('是否与租售方一致', '是', reqSame ? '是' : '否');
+    if (projectName) push('项目名称', projectNameOf(row) || '（未填）', projectName);
+    push('是否与' + orgTerms.lessor + '一致', '是', reqSame ? '是' : '否');
     if (!reqSame) {
-      push('租售方', '重庆市渝中区国有资产管理中心', orgName);
-      push('租售方联系人', '李强', rentContact);
-      push('租售方联系手机号', '139 8300 2022', rentMobile);
+      push(orgTerms.lessor, '重庆市渝中区国有资产管理中心', orgName);
+      push(orgTerms.lessor + '联系人', '李强', rentContact);
+      push(orgTerms.lessor + '联系手机号', '139 8300 2022', rentMobile);
     }
-    push('执行方联系人', '张明', execContact);
-    push('执行方联系手机号', '138 8300 1021', execMobile);
-    push('代理机构', '重庆渝中招标代理有限公司', agent);
-    /* 保证金设置（缴纳方式 / 金额 / 开户行账户）已下沉标的信息，在 TargetForm diffs 中上报（D-17） */
-    if (rows.length && syncBasic) rows.push(['同步范围', '仅本标的', '同批次其他标的一并同步（REQ-V4-16）']);
+    push('受托方联系人', '张明', execContact);
+    push('受托方联系手机号', '138 8300 1021', execMobile);
+    push('代理机构', '重庆渝中租售代理有限公司', agent);
     return rows;
-  }, [type, row, demo, reqSame, orgName, rentContact, rentMobile, execContact, execMobile, agent, syncBasic, projectName, cancelReason]);
+  }, [type, row, demo, reqSame, orgName, rentContact, rentMobile, execContact, execMobile, agent, projectName]);
+  const basicChanged = pageDiffs.length > 0;
+  const targetChangedNos = useMemo(
+    () => editRows.filter((r) => {
+      const d = diffsByTarget[r.no];
+      return !!d && (d.target.length > 0 || d.trade.length > 0);
+    }).map((r) => r.no),
+    [editRows, diffsByTarget],
+  );
+  /** 项目级基础信息变更→全批次生成公告；仅标的信息变更→只为选中标的中实际变更的标的生成 */
+  const affectedNos = useMemo(() => {
+    if (type === 'cancel') return cancelNos;
+    return basicChanged ? batchRows.map((r) => r.no) : targetChangedNos;
+  }, [type, basicChanged, batchRows, targetChangedNos, cancelNos]);
 
-  /* ---------- 变更对照（预览）：基础信息 + 标的交易设置 + 标的信息 上报的实际修改 ---------- */
-  const diffRows = useMemo(() => {
-    if (!type) return [] as [string, string, string, string][];
-    const rows: [string, string, string, string][] = [];
-    pageDiffs.forEach((r) => rows.push(['基础信息', r[0], r[1], r[2]]));
-    tradeDiffs.forEach((r) => rows.push(['交易设置', r[0], r[1], r[2]]));
-    targetDiffs.forEach((r) => rows.push(['标的 ' + demo?.no, r[0], r[1], r[2]]));
-    return rows;
-  }, [type, pageDiffs, tradeDiffs, targetDiffs, demo]);
-
-  /* ---------- 公告正文摘要：由变更项动态生成 ---------- */
-  const pvQuote = useMemo(() => {
-    if (!type) return '';
+  const curDiffs = (no: string): DiffRow[] => {
     if (type === 'cancel') {
-      return '因' + (cancelReason || '委托方业务调整') + '，现取消本标的，预支付费用将按规则退还。已报名竞买人的报名资格同步失效。';
+      const reason = cancelReasons[no] || cancelReason || '（未填写）';
+      const r = findTargetRow(no);
+      return [['标的状态', r?.g.status || '已发布需求公告', '作废'], ['取消原因', '—', reason]];
     }
-    if (!diffRows.length) return '本次未产生变更项，请在「填写补遗内容」步骤修改后再发布。';
-    const groups: Record<string, string[]> = {};
-    diffRows.forEach(([tgt, field, b, a]) => {
-      (groups[tgt] = groups[tgt] || []).push(field + '由「' + b + '」调整为「' + a + '」');
+    const d = diffsByTarget[no] || { target: [], trade: [] };
+    const rows: DiffRow[] = [];
+    if (basicChanged) pageDiffs.forEach((x) => rows.push(['基础信息·' + x[0], x[1], x[2]]));
+    d.trade.forEach((x) => rows.push(['交易设置·' + x[0], x[1], x[2]]));
+    d.target.forEach((x) => rows.push(['标的信息·' + x[0], x[1], x[2]]));
+    return rows;
+  };
+
+  /** 取消标的勾选变化（2026-12-25 用户裁决：未勾选行不同步统一取消原因；
+      勾选时把统一原因带入该标的取消原因框，框内已有内容不覆盖；取消勾选保留已填内容） */
+  const changeCancelNos = (nos: string[]) => {
+    const added = nos.filter((no) => !cancelNos.includes(no));
+    setCancelNos(nos);
+    if (!added.length) return;
+    setCancelReasons((prev) => {
+      const next = { ...prev };
+      added.forEach((no) => {
+        if (!(next[no] || '').trim()) next[no] = cancelReason;
+      });
+      return next;
     });
-    const parts = Object.entries(groups).map(([tgt, items]) => tgt + '：' + items.join('；'));
-    return (type === 'late' ? '本次延期调整以下内容，其他内容不变：' : '本次变更以下内容，其他内容不变：') + parts.join('。');
-  }, [type, diffRows, cancelReason]);
+  };
+
+  /** 取消页必填校验（2026-12-25 用户裁决：「下一步」与「预览」共用同一校验与提示，
+      按页面顺序先「取消原因」再「选择取消标的」）：已选标的按逐标原因优先、缺省沿用统一原因；
+      未选标的时仅能校验统一取消原因 */
+  const validateCancel = () => {
+    const reasonMissing = cancelNos.length
+      ? cancelNos.some((no) => !((cancelReasons[no] || cancelReason).trim()))
+      : !cancelReason.trim();
+    if (reasonMissing) {
+      message.warning('请填写取消原因');
+      return false;
+    }
+    if (!cancelNos.length) {
+      message.warning('请至少选择一个需要取消的标的');
+      return false;
+    }
+    return true;
+  };
+
+  /** 进入下一步 / 打开只读预览前的共用校验（2026-12-25 用户裁决：更正 / 延期「预览」与「下一步」一致——
+      未修改任何内容时提示并阻断，不进入预览步骤 / 不打开只读预览页；取消页走必填校验） */
+  const validateNoticeEdit = () => {
+    if (type === 'cancel') return validateCancel();
+    if (!affectedNos.length) {
+      message.warning('本次未修改任何内容，请修改后再进入下一步');
+      return false;
+    }
+    return true;
+  };
+
+  const gotoStep = (n: number) => {
+    /* 取消仅 2 步（填写取消内容 → 预览并发布），不存在可返回的「选择标的」步 */
+    if (type === 'cancel' && n === 1) return;
+    if (n === 2 && !type) setType('fix');
+    if (n === 3 && !validateNoticeEdit()) return;
+    setStep(n);
+    window.scrollTo({ top: 0 });
+  };
+
+  const sourceMode: ModeInfo = row ? modeOfRow(row) : { mode: 'auction' };
+  const copyTargetItems: CopyTargetItem[] = editRows.filter((r) => r.no !== selNo).map((r) => ({
+    key: r.no,
+    label: r.no + '　' + r.name,
+    mode: modeOfRow(r),
+  }));
+  const d = diffsByTarget[selNo] || { target: [], trade: [] };
+  const srcFields = Object.fromEntries([...d.target, ...d.trade].map((r) => [r[0], r[2]])) as Record<string, string>;
+  const { sections: copySections, labelByKey } = copySectionsForDiffs(srcFields, isLease ? 'lease' : 'dispose');
+  const openCopyTo = () => {
+    setCopyTargetNos(editRows.filter((r) => r.no !== selNo).map((r) => r.no));
+    setCopyFields([]);
+    setCopyToOpen(true);
+  };
+  const doCopyTo = () => {
+    if (!copyTargetNos.length) { message.warning('请选择目标标的'); return; }
+    if (!copyFields.length) { message.warning('请选择要复制的条目'); return; }
+    const allFields = copySections.flatMap((s) => s.fields);
+    const chosen = allFields.filter((f) => copyFields.includes(f.key));
+    const issues = incompatibleDetail(sourceMode, copyTargetItems, copyTargetNos, copyFields, copySections);
+    const writable = copyTargetNos.filter((no) => {
+      const tm = copyTargetItems.find((t) => t.key === no)?.mode;
+      return !!tm && chosen.some((f) => fieldCopyable(f.scope, sourceMode, tm));
+    });
+    if (!writable.length) { message.warning('所选条目因竞价方式或竞价模式不一致均无法复制，请调整选择'); return; }
+    const patchFor = (no: string) => {
+      const tm = copyTargetItems.find((t) => t.key === no)?.mode;
+      const patch: Record<string, string> = {};
+      if (!tm) return patch;
+      chosen.filter((f) => fieldCopyable(f.scope, sourceMode, tm)).forEach((f) => {
+        const label = labelByKey.get(f.key);
+        if (label !== undefined) patch[label] = srcFields[label];
+      });
+      return patch;
+    };
+    const skipped = issues.reduce((n, x) => n + x.fields.length, 0);
+    Modal.confirm({
+      title: '从已有标的带入',
+      content: '将把所选字段覆盖写入 ' + writable.length + ' 个已有标的' +
+        (skipped ? '；另有 ' + issues.length + ' 个标的因竞价方式/模式不一致，' + skipped + ' 处内容将自动跳过' : '') +
+        '，是否继续？',
+      okText: '确认覆盖',
+      cancelText: '取消',
+      onOk: () => {
+        setApplyByTarget((prev) => {
+          const next = { ...prev };
+          next[selNo] = { ...(next[selNo] || {}), ...srcFields };
+          writable.forEach((no) => { next[no] = { ...(next[no] || {}), ...patchFor(no) }; });
+          return next;
+        });
+        setApplyVersion((v) => v + 1);
+        setCopyToOpen(false);
+        message.success('已将所选条目覆盖写入 ' + writable.length + ' 个已有标的' + (skipped ? '，自动跳过 ' + skipped + ' 处不兼容内容' : ''));
+      },
+    });
+  };
+
+  const publish = () => {
+    if (!affectedNos.length) return;
+    if (type === 'cancel') { setCancelModal(true); return; }
+    if (type === 'late') {
+      message.success('延期公告已发布：已为 ' + affectedNos.length + ' 个标的生成 [延期] 公告，竞拍任务已同步更新，短信通知已发送给已报名' + ft.party);
+    } else {
+      message.success('更正公告发布成功：已为 ' + affectedNos.length + ' 个标的生成 [变更] 公告' +
+        (basicChanged ? '（含项目级基础信息变更，覆盖本批次全部标的）' : ''));
+    }
+    setTimeout(() => navigate('/admin/project-list'), 900);
+  };
+
+  /** 公告正文快照（C-117/C-118）：步骤 3 与只读预览页共用同一份数据，保证两处公告内容完全一致 */
+  const previewSnap: AddendumPreviewSnapshot = {
+    type: type || 'fix',
+    groupNo: row?.groupNo || batchRows[0]?.groupNo || '',
+    publishTime: '2026-10-09 09:46:00',
+    orgName,
+    execContact,
+    execMobile,
+    targets: affectedNos.map((no): PreviewTarget => {
+      const r = findTargetRow(no);
+      return {
+        no,
+        name: r ? r.name : no,
+        flow: r ? r.g.flow : '资产租赁',
+        diffs: curDiffs(no).map((x): [string, string, string] => [x[0], x[1], x[2]]),
+        cancelReason: cancelReasons[no] || cancelReason || '',
+      };
+    }),
+  };
+
+  /** 编辑态快照→新标签只读公告预览页（C-117） */
+  const openNoticePreview = () => {
+    /* 2026-12-25 用户裁决：更正 / 延期 / 取消点「预览」与「下一步」一致执行校验，不通过不打开预览页 */
+    if (!validateNoticeEdit()) return;
+    saveAddendumPreviewSnapshot(previewSnap);
+    openTab('/admin/addendum-notice-preview?type=' + (type || 'fix'));
+  };
 
   /* ---------- 左侧二级锚点导航（与公告发布页一致：标的信息下按竞价方式派生分区项） ---------- */
   const scrollToEl = (id: string) => {
@@ -1010,13 +1330,12 @@ export function AddendumPage() {
     window.scrollTo({ top, behavior: 'smooth' });
   };
   const navItems: { href: string; label: string; sub?: boolean }[] = [];
-  if (cfg?.secs.includes('basic')) navItems.push({ href: 'sec-basic', label: '基础信息（只读）' });
+  if (cfg?.secs.includes('basic')) navItems.push({ href: 'sec-basic', label: type === 'fix' ? '基础信息' : '基础信息（只读）' });
   if (cfg?.secs.includes('target')) {
     navItems.push({ href: 'sec-target', label: late ? '标的信息（仅时间可改）' : '标的信息' });
     navItems.push({ href: 'sec-mode', label: '竞价方式', sub: true });
     navItems.push({ href: 'sec-tbasic', label: '标的基本信息', sub: true });
     navItems.push({ href: 'sec-price', label: bidMode === 'auction' ? '竞价设置' : '价格设置', sub: true });
-    navItems.push({ href: 'sec-attach', label: '相关附件', sub: true });
     if (bidMode === 'auction') {
       navItems.push({ href: 'sec-time', label: '报名设置', sub: true });
       if (auctionSub === 'standard') navItems.push({ href: 'sec-bidtime', label: '竞价时间', sub: true });
@@ -1024,27 +1343,41 @@ export function AddendumPage() {
       navItems.push({ href: 'sec-time', label: '报价时间', sub: true });
       navItems.push({ href: 'sec-rule', label: '成交规则', sub: true });
     }
-    navItems.push({ href: 'sec-req', label: '竞买要求', sub: true });
-    navItems.push({ href: 'sec-deposit', label: '保证金设置', sub: true });
+    navItems.push({ href: 'sec-req', label: ft.party + '要求', sub: true });
+    navItems.push({ href: 'sec-deposit', label: ft.deposit, sub: true });
+    navItems.push({ href: 'sec-attach', label: '相关附件', sub: true });
   }
-  if (cfg?.secs.includes('cancelReason')) navItems.push({ href: 'sec-cancelReason', label: '取消原因' });
+  if (cfg?.secs.includes('cancelReason')) navItems.push({ href: 'sec-cancelReason', label: batchRows.length === 1 ? '取消原因' : '取消标的与取消原因' });
+
+  /* ---------- 步骤条（2026-12-25 用户裁决：取消 2 步 / 更正·延期 3 步） ---------- */
+  const renderStepBar = (right: React.ReactNode) => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 24, padding: '14px 24px', background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, marginBottom: 20, fontSize: 13 }}>
+      {stepNames.map((name, idx) => {
+        const i = idx + 1;
+        return (
+          <React.Fragment key={i}>
+            {i > 1 && <span style={{ color: '#C9D2E0' }}>→</span>}
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: i <= stepCur ? '#1890ff' : 'rgba(0,0,0,.45)', fontWeight: i === stepCur ? 500 : 400 }}>
+              <span style={{ width: 22, height: 22, borderRadius: '50%', background: i <= stepCur ? '#1890ff' : '#f0f2f5', color: i <= stepCur ? '#fff' : 'rgba(0,0,0,.45)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>{i}</span>
+              {name}
+            </span>
+          </React.Fragment>
+        );
+      })}
+      <div style={{ marginLeft: 'auto', fontSize: 12, color: 'rgba(0,0,0,.45)' }}>{right}</div>
+    </div>
+  );
 
   /* ---------- 步骤 2 编辑视图（步骤 3 时隐藏常驻，保证往返切换编辑不丢失） ---------- */
   const editorView = cfg ? (
     <>
       {/* 流程导航 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 24, padding: '14px 24px', background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, marginBottom: 20, fontSize: 13 }}>
-        {[1, 2, 3].map((i) => (
-          <React.Fragment key={i}>
-            {i > 1 && <span style={{ color: '#C9D2E0' }}>→</span>}
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: i <= 2 ? '#1677ff' : 'rgba(0,0,0,.45)', fontWeight: i === 2 ? 500 : 400 }}>
-              <span style={{ width: 22, height: 22, borderRadius: '50%', background: i <= 2 ? '#1677ff' : '#f0f2f5', color: i <= 2 ? '#fff' : 'rgba(0,0,0,.45)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>{i}</span>
-              {['选择补遗类型', '填写补遗内容', '预览并发布'][i - 1]}
-            </span>
-          </React.Fragment>
-        ))}
-        <div style={{ marginLeft: 'auto', fontSize: 12, color: 'rgba(0,0,0,.45)' }}>标的：{row?.name || '—'}　|　标的编号 {row?.no || '—'}　|　项目编号 {row?.groupNo || '—'}</div>
-      </div>
+      {renderStepBar(
+        <>
+          {projectNameOf(row) && <span style={{ marginRight: 12 }}>项目名称：{projectNameOf(row)}</span>}
+          分组编号 {row?.groupNo || '—'}　|　{type === 'cancel' ? '批次共 ' + batchRows.length + ' 个标的' : '已选 ' + editRows.length + ' 个标的'}
+        </>,
+      )}
 
       <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
         {/* 左侧二级锚点导航：与公告发布页一致 */}
@@ -1064,92 +1397,155 @@ export function AddendumPage() {
         <FormArea style={{ flex: 1, minWidth: 0 }}>
           <Alert type="info" showIcon style={{ marginBottom: 16 }} message={<><b>当前类型：{cfg.name}</b>　{cfg.hint}</>} />
 
-          {/* #basic 基础信息（REQ-V4-05 / D-7 / REQ-V4-15）
-              2026-11-26 用户裁决：补遗页面禁止修改项目基础信息——所有补遗类型下本区整体只读展示 */}
+          {/* #basic 基础信息（2026-12-24 用户裁决：补遗更正可变更项目级基础信息，变更则为每个标的生成补遗公告；延期/取消仍只读） */}
           <Section id="sec-basic" title="基础信息" show={!!cfg.secs.includes('basic')}
-            extra={<span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>补遗不允许修改基础信息，本区只读展示</span>}
+            extra={<span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>{type === 'fix' ? '项目级基础信息可修改，变更后为本批次全部标的生成变更公告' : '本区只读展示'}</span>}
           >
             <FI label={<>流转方式　<span style={{ fontSize: 11, background: '#f0f2f5', padding: '1px 6px', borderRadius: 3, color: 'rgba(0,0,0,.45)' }}>只读</span></>} required>
               <input style={inputCls(true)} value={row?.g.flow || '资产租赁'} readOnly />
             </FI>
-            <FI label="项目名称" required locked>
-              <input style={inputCls(true)} value={projectName} readOnly onChange={(e) => setProjectName(e.target.value)} />
+            <FI label="项目名称" required locked={type !== 'fix'}>
+              <input style={inputCls(type !== 'fix')} value={projectName} readOnly={type !== 'fix'} placeholder="请输入项目名称" onChange={(e) => setProjectName(e.target.value)} />
             </FI>
             <div style={{ maxWidth: 860 }}>
               <Grid cols={2}>
-                <FI label="租售执行方" required>
+                <FI label="受托方" required>
                   <input style={inputCls(true)} value="重庆市渝中区机关事务管理局" readOnly />
                 </FI>
-                <FI label="是否与租售方一致" locked>
+                <FI label={'是否与' + ft.lessor + '一致'} locked={type !== 'fix'}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <Switch checked={reqSame} disabled onChange={setReqSame} />
+                    <Switch checked={reqSame} disabled={type !== 'fix'} onChange={setReqSame} />
                     <span style={{ fontSize: 14 }}>{reqSame ? '是' : '否'}</span>
                   </div>
                 </FI>
               </Grid>
             </div>
-            <FI label="执行方联系人" required locked><input style={inputCls(true)} value={execContact} readOnly onChange={(e) => setExecContact(e.target.value)} /></FI>
-            <FI label="执行方联系手机号" required locked><input style={inputCls(true)} value={execMobile} readOnly onChange={(e) => setExecMobile(e.target.value)} /></FI>
+            <FI label="受托方联系人" required locked={type !== 'fix'}><input style={inputCls(type !== 'fix')} value={execContact} readOnly={type !== 'fix'} onChange={(e) => setExecContact(e.target.value)} /></FI>
+            <FI label="受托方联系手机号" required locked={type !== 'fix'}><input style={inputCls(type !== 'fix')} value={execMobile} readOnly={type !== 'fix'} onChange={(e) => setExecMobile(e.target.value)} /></FI>
             {!reqSame && (
               <>
-                <FI label="租售方" required locked>
+                <FI label={ft.lessor} required locked={type !== 'fix'}>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', maxWidth: 420 }}>
-                    <input style={{ ...inputCls(true), flex: 1 }} value={orgName} readOnly />
-                    <Button className={btnSecondary} disabled onClick={() => setOrgOpen(true)}>选择</Button>
+                    <input style={{ ...inputCls(type !== 'fix'), flex: 1 }} value={orgName} readOnly />
+                    <Button className={btnSecondary} disabled={type !== 'fix'} onClick={() => setOrgOpen(true)}>选择</Button>
                   </div>
                 </FI>
-                <FI label="租售方联系人" required locked><input style={inputCls(true)} value={rentContact} readOnly onChange={(e) => setRentContact(e.target.value)} /></FI>
-                <FI label="租售方联系手机号" required locked><input style={inputCls(true)} value={rentMobile} readOnly onChange={(e) => setRentMobile(e.target.value)} /></FI>
+                <FI label={ft.lessor + '联系人'} required locked={type !== 'fix'}><input style={inputCls(type !== 'fix')} value={rentContact} readOnly={type !== 'fix'} onChange={(e) => setRentContact(e.target.value)} /></FI>
+                <FI label={ft.lessor + '联系手机号'} required locked={type !== 'fix'}><input style={inputCls(type !== 'fix')} value={rentMobile} readOnly={type !== 'fix'} onChange={(e) => setRentMobile(e.target.value)} /></FI>
               </>
             )}
-            <FI label="代理机构" required locked>
-              <Select style={{ width: 320 }} disabled value={agent} onChange={(v) => setAgent(v)} options={['重庆渝中招标代理有限公司', '重庆市公共资源交易中心'].map((s) => ({ value: s, label: s }))} />
+            <FI label="代理机构" required locked={type !== 'fix'}>
+              <Select style={{ width: 320 }} disabled={type !== 'fix'} value={agent} onChange={(v) => setAgent(v)} options={['重庆渝中租售代理有限公司', '重庆市公共资源交易中心'].map((s) => ({ value: s, label: s }))} />
             </FI>
-            {/* 是否同步修改同批次其他标的（REQ-V4-16）：基础信息整体只读后该选项失去意义，随裁决一并取消 */}
           </Section>
 
-          {/* #target 标的信息（分区顺序与公告发布页一致，D-18：基本信息 → 竞价方式 → 租赁设置 → 价格
-              → 相关附件 → 时间设置 → 成交规则 → 保证金设置 → 竞买要求；交易设置 / 附件 / 保证金均已收入本区） */}
-          <Section id="sec-target" title="标的信息" show={!!cfg.secs.includes('target')}
-            extra={<span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>{late ? '仅「报名设置 / 竞价时间」分区可改，其余只读' : '面积等字段可修改；分区顺序与发布页一致'}</span>}
-          >
-            <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 16 }}>延期类型下仅时间字段可改，其余字段只读展示。</div>
-
-            {/* 单标的面板：全字段受控（初始＝公告原值），变更项经 onDiff / onTradeDiff 上报页面供变更对照引用 */}
+          {/* #target 标的信息：标的选项卡 + 从已有标的带入（2026-12-24 用户裁决：样式对齐发布页 FillInformation） */}
+          <Section id="sec-target" title="标的信息" show={!!cfg.secs.includes('target')}>
             {demo && (
-              <TargetForm
-                t={demo}
-                late={late}
-                isLease={isLease}
-                bidMode={bidMode}
-                setBidMode={setBidMode}
-                auctionSub={auctionSub}
-                setAuctionSub={setAuctionSub}
-                depositPay={depositPay}
-                setDepositPay={setDepositPay}
-                depositAccount={depositAccount}
-                setDepositAccount={setDepositAccount}
-                attaches={attaches}
-                setAttaches={setAttaches}
-                onDiff={setTargetDiffs}
-                onTradeDiff={setTradeDiffs}
-              />
+              <div style={{ border: '1px solid #d9d9d9', borderRadius: '8px 8px 0 0' }}>
+                <div style={{ position: 'sticky', top: 64, zIndex: 10, background: '#fff' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', padding: '12px 12px 0', background: '#E9EEF6', borderRadius: '7px 7px 0 0' }}>
+                    <div style={{ flex: 1, minWidth: 0, display: 'flex', gap: 6, overflowX: 'auto' }}>
+                      {editRows.map((r, i) => {
+                        const d = diffsByTarget[r.no];
+                        const changed = !!d && (d.target.length > 0 || d.trade.length > 0);
+                        const active = r.no === selNo;
+                        return (
+                          <div key={r.no} title={r.name} onClick={() => setSelNo(r.no)} style={{
+                            padding: '9px 14px', fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap',
+                            display: 'flex', alignItems: 'center', gap: 6,
+                            background: active ? '#fff' : '#f0f2f5',
+                            border: '1px solid #d9d9d9',
+                            borderBottom: active ? '1px solid #fff' : '1px solid #d9d9d9',
+                            borderRadius: '6px 6px 0 0',
+                            color: active ? '#1890ff' : undefined,
+                          }}>
+                            <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: changed ? '#fa8c16' : '#d9d9d9' }} />
+                            <span>标的 {i + 1} · {r.name}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 12px', background: '#fff' }}>
+                    <span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>
+                      当前：标的 {editRows.findIndex((r) => r.no === selNo) + 1} · {row?.name || '未命名标的'}
+                    </span>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <Button onClick={openCopyTo}>从已有标的带入</Button>
+                    </div>
+                  </div>
+                </div>
+                <div style={{ borderTop: '1px solid #d9d9d9', padding: '20px 24px 24px', background: '#fff', borderRadius: '0 0 8px 8px' }}>
+                  <TargetForm
+                    key={selNo + ':' + applyVersion}
+                    t={demo}
+                    late={late}
+                    isLease={isLease}
+                    bidMode={bidMode}
+                    setBidMode={setBidMode}
+                    auctionSub={auctionSub}
+                    setAuctionSub={setAuctionSub}
+                    depositPay={depositPay}
+                    setDepositPay={setDepositPay}
+                    depositAccount={depositAccount}
+                    setDepositAccount={setDepositAccount}
+                    attaches={attaches}
+                    setAttaches={setAttaches}
+                    applyFields={applyFields}
+                    onDiff={handleTargetDiff}
+                    onTradeDiff={handleTradeDiff}
+                  />
+                </div>
+              </div>
             )}
           </Section>
 
-          {/* #cancelReason 取消原因 */}
-          <Section id="sec-cancelReason" title="取消原因" show={!!cfg.secs.includes('cancelReason')}>
-            <Alert style={{ marginBottom: 16 }} type="warning" showIcon message={<>取消后该标的将<b>作废</b>：退还预支付费用、取消竞拍任务、生成取消公告并写入流转记录。</>} />
-            <FI label="取消原因" required full>
-              <Input.TextArea rows={3} value={cancelReason} placeholder="请填写取消原因（必填）" onChange={(e) => setCancelReason(e.target.value)} />
+          {/* #cancelReason 取消原因（上方统一录入并带入表格末列）+ 取消标的勾选（禁选原因） */}
+          <Section id="sec-cancelReason" title={batchRows.length === 1 ? '取消原因' : '取消标的与取消原因'} show={!!cfg.secs.includes('cancelReason')}>
+            <Alert style={{ marginBottom: 16 }} type="warning" showIcon message={<>取消后所选标的将<b>作废</b>：退还预支付费用、取消竞拍任务、按标的生成取消公告并写入流转记录。</>} />
+            <FI label="取消原因" required full fill help={batchRows.length === 1 ? undefined : '填写后带入各标的，可在下方表格末列逐标的调整'}>
+              <Input.TextArea
+                rows={3}
+                value={cancelReason}
+                placeholder="请填写取消原因（必填）"
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setCancelReason(v);
+                  setCancelReasons((prev) => {
+                    /* 2026-12-25 用户裁决：仅同步已勾选标的，未勾选行不显示统一取消原因 */
+                    if (!cancelNos.length) return prev;
+                    const next = { ...prev };
+                    cancelNos.forEach((no) => { next[no] = v; });
+                    return next;
+                  });
+                }}
+              />
             </FI>
+            {batchRows.length > 1 ? (
+              <FI label="选择取消标的" required full fill>
+                <TargetSelectTable
+                  rows={batchRows}
+                  selectedNos={cancelNos}
+                  onChange={changeCancelNos}
+                  disabledReason={cancelBlockReason}
+                  selectableNos={cancellableNos}
+                  reasonValue={(r) => cancelReasons[r.no] ?? ''}
+                  onReasonChange={(no, v) => setCancelReasons((prev) => ({ ...prev, [no]: v }))}
+                />
+              </FI>
+            ) : (
+              cancelBlockReason(batchRows[0]) &&
+              <Alert style={{ marginBottom: 16 }} type="error" showIcon message={cancelBlockReason(batchRows[0])!} />
+            )}
           </Section>
 
         <div style={{ height: 56 }} />
         <StickyActionBar>
-          {/* 2026-11-26 用户裁决：上一步 / 暂存使用白底黑字（默认按钮），下一步保持主按钮 */}
-          <Button size="large" onClick={() => gotoStep(1)}>上一步</Button>
-          <Button size="large" onClick={() => message.success('已暂存（跳过必填校验）')}>暂存</Button>
+          {/* 2026-12-25 用户裁决：取消仅 2 步（填写取消内容 → 预览并发布），编辑步不提供「上一步」 */}
+          {type !== 'cancel' && <Button size="large" onClick={() => gotoStep(1)}>上一步</Button>}
+          <Button size="large" onClick={() => openNoticePreview()}>预览公告</Button>
+          <Button size="large" onClick={() => message.success('已保存草稿（跳过必填校验）')}>保存草稿</Button>
           <Button size="large" type="primary" onClick={() => gotoStep(3)}>下一步</Button>
         </StickyActionBar>
         </FormArea>
@@ -1158,122 +1554,49 @@ export function AddendumPage() {
       {/* 组织机构选择器 */}
       <OrgPicker
         open={orgOpen}
-        title="选择租售方"
+        title={'选择' + ft.lessor}
         current={orgName}
         onClose={() => setOrgOpen(false)}
-        onPick={(n) => { setOrgName(n); setOrgOpen(false); message.success('已选择租售方：' + n); }}
+        onPick={(n) => { setOrgName(n); setOrgOpen(false); message.success('已选择' + ft.lessor + '：' + n); }}
+      />
+
+      {/* 2026-12-24：从已有标的带入（字段级勾选 + 竞价方式/模式兼容提示，与公告发布页共用） */}
+      <CopyToTargetModal
+        open={copyToOpen}
+        sourceMode={sourceMode}
+        targets={copyTargetItems}
+        sections={copySections}
+        selectedTargets={copyTargetNos}
+        selectedFields={copyFields}
+        onTargetsChange={setCopyTargetNos}
+        onFieldsChange={setCopyFields}
+        onCancel={() => setCopyToOpen(false)}
+        onOk={doCopyTo}
       />
     </>
   ) : null;
 
-  /* ==================== 步骤 1：选择标的 + 类型选择 ==================== */
+  /* ==================== 步骤 1：选择标的 ==================== */
   const step1View = (
     <>
         {/* 流程导航 */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 24, padding: '14px 24px', background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, marginBottom: 20, fontSize: 13 }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#1677ff', fontWeight: 500 }}>
-            <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#1677ff', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>1</span>选择补遗类型
-          </span>
-          <span style={{ color: '#C9D2E0' }}>→</span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'rgba(0,0,0,.45)' }}>
-            <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#f0f2f5', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>2</span>填写补遗内容
-          </span>
-          <span style={{ color: '#C9D2E0' }}>→</span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'rgba(0,0,0,.45)' }}>
-            <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#f0f2f5', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>3</span>预览并发布
-          </span>
-          <div style={{ marginLeft: 'auto', fontSize: 12, color: 'rgba(0,0,0,.45)' }}>
-            标的：{row?.name || '未选择'}　|　标的编号 {row?.no || '—'}　|　项目编号 {row?.groupNo || '—'}
-          </div>
-        </div>
+        {renderStepBar(
+          <>
+            {projectNameOf(batchRows[0]) && <span style={{ marginRight: 12 }}>项目名称：{projectNameOf(batchRows[0])}</span>}
+            分组编号 {batchRows[0]?.groupNo || '—'}　|　批次共 {batchRows.length} 个标的
+          </>,
+        )}
 
-        <Section title="请选择标的" id="panel0" show
-          extra={<span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>REQ-V4-10：补遗（更正 / 延期 / 取消）仅针对单个标的，每标的一条独立公告（D-4）</span>}
+        <Section title="选择标的" id="panel0" show
+          extra={<span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>{from === 'target' ? '默认选择当前标的，可改选或全选' : '请自行选择需要' + (type === 'late' ? '延期' : '更正') + '的标的'}</span>}
         >
-          <Select
-            showSearch
-            optionFilterProp="label"
-            style={{ width: 560 }}
-            placeholder="请选择标的（按标的编号 / 名称检索）"
-            value={row?.no || undefined}
-            onChange={(v) => { setSelNo(v); setType(null); }}
-            options={targetRows().map((t) => ({ value: t.no, label: t.no + '　' + t.name }))}
-          />
-        </Section>
-
-        <Section title="请选择补遗类型" id="panel1" show
-          extra={
-            <span style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 12, color: '#8A5A0B' }}>
-              模拟：
-              <label style={{ cursor: 'pointer' }}>
-                <input type="checkbox" checked={bidClosed} onChange={(e) => { setBidClosed(e.target.checked); if (e.target.checked) setType(null); }} />
-                报价已截止
-              </label>
-              <label style={{ cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={hasSignupQuote}
-                  onChange={(e) => { setHasSignupQuote(e.target.checked); if (e.target.checked && type === 'fix') setType(null); }}
-                />
-                已有报名 / 报价
-              </label>
-            </span>
-          }
-        >
-          <Alert
-            style={{ marginBottom: 16 }}
-            type="info"
-            showIcon
-            message="更正补遗门槛（C-93）：该标的均「无有效报名、无有效报价」时方可发起（含竞价方式 / 竞价模式切换）；报名 / 报价是否已截止不影响判断，已撤回报名与未通过资格预审的报名不计入。"
-          />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 16 }}>
-            {[
-              {
-                k: 'fix' as AddType, t: '更正（变更）',
-                d: '修改标的信息（含面积、竞价方式与竞价模式，C-87）；基础信息只读不可修改（2026-11-26 用户裁决）；交易设置已下沉标的（REQ-V4-04），修改仅对本标的生效；流转方式不可调整（INV-06），成交方式由竞价方式自动确定、只读。',
-                lock: '已有报名 / 报价，不可更正',
-              },
-              {
-                k: 'late' as AddType, t: '延期',
-                d: <>延长本标的的报名 / 报价截止时间，或在线公开竞价（固定期限竞价）的报名审核截止时间与竞价开始时间（竞价结束时间按竞价时长自动重算、只读）。<b>延期仅对本标的生效</b>（REQ-V4-10）；无次数与时长上限；一次补遗只发布<b>一条</b> [延期] 公告。</>,
-                lock: '报价已截止，不可延期',
-              },
-              {
-                k: 'cancel' as AddType, t: '取消',
-                d: '作废该标的，退还预支付费用。须填写取消原因，提交前二次确认。',
-                lock: '报价已截止，不可取消',
-              },
-            ].map((c) => {
-              /* 更正：该标的存在有效报名 / 报价即不可发起（C-93）；延期 / 取消：报价已截止即不可发起 */
-              const blocked = c.k === 'fix' ? fixBlocked : bidClosed;
-              return (
-                <div
-                  key={c.k}
-                  onClick={() => {
-                    if (!row) { message.error('请先选择标的'); return; }
-                    if (c.k === 'fix' && fixBlocked) { message.error('该标的已有报名 / 报价，不可发布更正补遗'); return; }
-                    if (bidClosed) { message.error('报价已截止，不可提交补遗'); return; }
-                    setType(c.k);
-                  }}
-                  style={{
-                    border: '1px solid ' + (type === c.k ? '#1677ff' : '#d9d9d9'),
-                    borderRadius: 8, padding: 20, cursor: blocked ? 'not-allowed' : 'pointer',
-                    background: type === c.k ? '#e6f4ff' : '#fff', opacity: blocked ? 0.5 : 1, position: 'relative',
-                  }}
-                >
-                  {blocked && <span style={{ position: 'absolute', top: 10, right: 10, background: '#faad14', color: '#fff', fontSize: 11, padding: '1px 6px', borderRadius: 3 }}>{c.lock}</span>}
-                  <div style={{ fontSize: 15, fontWeight: 500, marginBottom: 8 }}>{c.t}</div>
-                  <div style={{ fontSize: 13, color: 'rgba(0,0,0,.55)', lineHeight: '22px' }}>{c.d}</div>
-                </div>
-              );
-            })}
-          </div>
+          <TargetSelectTable rows={batchRows} selectedNos={pickedNos} onChange={setPickedNos} />
         </Section>
 
         <div style={{ height: 56 }} />
         <StickyActionBar>
-          <Button size="large" className={btnSecondary} onClick={() => openTab('/admin/project-detail' + (row ? '?no=' + row.no : ''))}>取消</Button>
-          <Button size="large" type="primary" disabled={!row || !type} onClick={() => gotoStep(2)}>下一步</Button>
+          <Button size="large" className={btnSecondary} onClick={() => window.close()}>取消</Button>
+          <Button size="large" type="primary" disabled={!pickedNos.length} onClick={() => { if (pickedNos.length && !pickedNos.includes(selNo)) setSelNo(pickedNos[0]); gotoStep(2); }}>下一步</Button>
         </StickyActionBar>
     </>
   );
@@ -1281,77 +1604,28 @@ export function AddendumPage() {
   /* ==================== 步骤 3：预览与发布 ==================== */
   const previewView = cfg ? (
     <>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 24, padding: '14px 24px', background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, marginBottom: 20, fontSize: 13 }}>
-          {[1, 2, 3].map((i) => (
-            <React.Fragment key={i}>
-              {i > 1 && <span style={{ color: '#C9D2E0' }}>→</span>}
-              <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: i <= 3 ? '#1677ff' : 'rgba(0,0,0,.45)', fontWeight: i === 3 ? 500 : 400 }}>
-                <span style={{ width: 22, height: 22, borderRadius: '50%', background: i <= 3 ? '#1677ff' : '#f0f2f5', color: i <= 3 ? '#fff' : 'rgba(0,0,0,.45)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>{i}</span>
-                {['选择补遗类型', '填写补遗内容', '预览并发布'][i - 1]}
-              </span>
-            </React.Fragment>
-          ))}
-          <div style={{ marginLeft: 'auto', fontSize: 12, color: 'rgba(0,0,0,.45)' }}>标的：{row?.name || '—'}　|　标的编号 {row?.no || '—'}　|　项目编号 {row?.groupNo || '—'}</div>
-        </div>
+        {renderStepBar(
+          <>
+            将生成 {affectedNos.length} 条 {cfg.tag}
+            {basicChanged && type === 'fix' ? '（含项目级基础信息变更，覆盖全部标的）' : ''}
+          </>,
+        )}
 
-        <Alert style={{ marginBottom: 16 }} type="warning" showIcon message="请仔细阅读补遗公告内容，确认无误后发布。" />
-        <div style={{ border: '1px dashed #d9d9d9', borderRadius: 8, padding: 24, background: '#fff', marginBottom: 20 }}>
-          <div style={{ textAlign: 'center' }}>
-            <Tag color={cfg.tagColor} style={{ marginBottom: 12 }}>{cfg.tag}</Tag>
-            <div style={{ fontSize: 20, fontWeight: 600 }}>
-              {cfg.prefix} {row?.name || '—'}
-              {type === 'fix' ? '变更公告' : type === 'late' ? '延期公告' : '取消公告'}
-            </div>
-            <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 8 }}>
-              <span style={{ marginRight: 16 }}>标的编号：{row?.no || '—'}</span>
-              <span style={{ marginRight: 16 }}>项目编号：{row?.groupNo || '—'}</span>
-              <span style={{ marginRight: 16 }}>发布单位：渝中区国有资本投资运营有限公司</span>
-              <span>发布时间：2026-10-09 09:46（预览为当前时间）</span>
-            </div>
+        <Alert style={{ marginBottom: 16 }} type="warning" showIcon message="请仔细阅读以下将生成的公告内容，确认无误后发布。" />
+        {previewSnap.targets.length ? (
+          <div style={{ marginBottom: 20 }}>
+            <AddendumNoticeTabs snap={previewSnap} />
           </div>
-          <div style={{ marginTop: 20 }}>
-            <div style={{ fontSize: 15, marginBottom: 12 }}>变更内容摘要</div>
-            {diffRows.length ? (
-              <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr style={{ background: '#fafafa' }}>
-                    <th style={{ textAlign: 'left', padding: '8px 12px', width: 200 }}>标的</th>
-                    <th style={{ textAlign: 'left', padding: '8px 12px', width: 180 }}>字段</th>
-                    <th style={{ textAlign: 'left', padding: '8px 12px' }}>修改前</th>
-                    <th style={{ textAlign: 'left', padding: '8px 12px' }}>修改后</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {diffRows.map((r, i) => (
-                    <tr key={i} style={{ borderTop: '1px solid #f0f0f0' }}>
-                      <td style={{ padding: '8px 12px' }}>{r[0]}</td>
-                      <td style={{ padding: '8px 12px' }}>{r[1]}</td>
-                      <td style={{ padding: '8px 12px' }}>{r[2]}</td>
-                      <td style={{ padding: '8px 12px', color: type === 'cancel' ? '#ff4d4f' : '#1677ff' }}>{r[3]}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <div style={{ padding: '16px 12px', fontSize: 13, color: 'rgba(0,0,0,.45)' }}>
-                本次未修改任何内容，请在「填写补遗内容」步骤修改后再发布。
-              </div>
-            )}
+        ) : (
+          <div style={{ border: '1px dashed #d9d9d9', borderRadius: 8, padding: 24, background: '#fff', marginBottom: 20, fontSize: 13, color: 'rgba(0,0,0,.45)' }}>
+            {'本次未修改任何内容或未选中标的，请在「' + stepNames[type === 'cancel' ? 0 : 1] + '」步骤填写后再发布。'}
           </div>
-          <div style={{ marginTop: 20 }}>
-            <div style={{ fontSize: 15, marginBottom: 12 }}>公告正文（富文本）</div>
-            <div style={{ fontSize: 14, lineHeight: '26px' }}>
-              <p>现对标的「{row?.name || '—'}」（标的编号 {row?.no || '—'}）公告内容作如下变更，请各潜在竞买人按变更后的内容参与报名及竞价。</p>
-              <blockquote style={{ borderLeft: '3px solid #d9d9d9', margin: '8px 0', padding: '4px 12px', color: 'rgba(0,0,0,.55)', whiteSpace: 'pre-wrap' }}>{pvQuote}</blockquote>
-              <p>本变更公告为原租售公告不可分割的组成部分，与原公告不一致之处以本公告为准。</p>
-            </div>
-          </div>
-        </div>
+        )}
         <div style={{ height: 56 }} />
         <StickyActionBar>
           {/* 2026-11-26 用户裁决：上一步使用白底黑字（默认按钮），发布保持主按钮 */}
           <Button size="large" onClick={() => gotoStep(2)}>上一步</Button>
-          <Button size="large" type="primary" onClick={publish}>{type === 'cancel' ? '确认取消并发布' : '发布补遗'}</Button>
+          <Button size="large" type="primary" onClick={publish}>{type === 'cancel' ? '确认取消并发布' : '发布' + cfg.name}</Button>
         </StickyActionBar>
 
         {/* 取消二次确认 */}
@@ -1364,8 +1638,8 @@ export function AddendumPage() {
             <Button key="ok" type="primary" danger onClick={() => { setCancelModal(false); message.success('标的已作废，费用退还中，取消公告已生成'); setTimeout(() => navigate('/admin/project-list'), 1000); }}>确认取消标的</Button>,
           ]}
         >
-          <Alert type="error" showIcon style={{ marginBottom: 14 }} message="确认要取消该标的吗？取消后预支付费用将退还。" />
-          <div style={{ fontSize: 14 }}>该标的将作废，生成取消公告并写入流转记录；该操作不可撤销。</div>
+          <Alert type="error" showIcon style={{ marginBottom: 14 }} message={'确认要取消所选 ' + affectedNos.length + ' 个标的吗？取消后预支付费用将退还。'} />
+          <div style={{ fontSize: 14 }}>所选标的将作废，逐标的生成取消公告并写入流转记录；该操作不可撤销。</div>
         </Modal>
     </>
   ) : null;
@@ -1373,7 +1647,7 @@ export function AddendumPage() {
   /* 单树渲染：步骤 1 / 编辑视图 / 预览三个位置固定，编辑视图在所有步骤常驻
      （非编辑步骤 display:none 隐藏），保证往返切换后编辑值与变更项不丢失 */
   return (
-    <PageWrap title="补遗">
+    <PageWrap title={cfg ? cfg.name : '更正'}>
       {step === 1 && step1View}
       <div style={{ display: step === 2 ? undefined : 'none' }}>{editorView}</div>
       {step === 3 && previewView}

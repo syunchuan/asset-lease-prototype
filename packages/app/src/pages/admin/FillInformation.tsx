@@ -4,41 +4,22 @@
    - 2026-11-19 D-16：取消公告名称设置与竞买须知录入（REQ-V4-03 作废）
    - REQ-V4-04：交易设置（竞价方式 / 时间设置 / 成交规则）与相关附件全部在标的信息中设置
    - 2026-11-19 D-17：保证金缴纳方式、金额与开户行账户整体放入标的信息（REQ-V4-15 作废）
-   - 2026-11-19 D-19：竞价方式合并（一次性报价可选成交方式：报价最高/评分最高）
+   - 2026-11-19 D-19：竞价方式合并（一次报价可选成交方式：报价最高/评分最高）
    - 2026-11-19 D-20/D-21：复制建议修改标记、底部工具栏「预览」按钮（新标签页）
    - 组织形式选择保留（D-2），?org=self|agent 带入
    ========================================================= */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button, Checkbox, Input, message, Modal, Radio, Steps, Switch, Upload } from 'antd';
+import { Button, Input, message, Modal, Radio, Steps, Switch, Upload } from 'antd';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AREA_REQUIRED, blankTarget, btnSecondary, CATEGORIES, FormItem, Grid, ModeCard, TargetPanel } from './publish-form';
 import { PageWrap, Section, StickyActionBar } from '../../ui';
 import { OrgPicker } from '../org-picker';
 import { openTab } from '../../nav';
-import { batch, batches, nextGroupNo, rules, useStoreVersion } from '../../domain';
+import { batch, batches, flowTerms, nextGroupNo, rules, useStoreVersion } from '../../domain';
 import type { Batch, Target } from '../../domain';
 import { findTargetRow } from './project-rows';
-
-/** C-105：复制到已有标的 —— 分区 → 字段映射（与标的面板分区对齐） */
-const COPY_SECTIONS: { key: string; label: string; fields: string[] }[] = [
-  { key: 'basic', label: '标的基本信息', fields: ['name', 'short', 'category', 'area', 'province', 'city', 'district', 'address', 'desc', 'imgs'] },
-  { key: 'mode', label: '竞价方式', fields: ['mode', 'auctionSubMode', 'winRule'] },
-  { key: 'price', label: '价格与保证金', fields: ['pricingMode', 'stockLimit', 'price', 'floorPrice', 'priceIncrement'] },
-  {
-    key: 'time',
-    label: '时间设置',
-    fields: [
-      'signupStartMode', 'signupStart', 'signupEnd', 'signupAuditEnd', 'auctionStart', 'auctionEnd',
-      'quoteStart', 'quoteEnd', 'quoteTimeMode', 'regDuration', 'auditDuration', 'quoteHours', 'quoteMinutes', 'delayCycle',
-      /* 2026-12-21 C-100：自动延期配置随「时间设置」分区复制 */
-      'autoDelay', 'delayTimeValue',
-    ],
-  },
-  { key: 'rule', label: '成交规则', fields: ['minBidders', 'evaluation', 'responseRequired', 'responseNote'] },
-  { key: 'req', label: '竞买要求', fields: ['buyerType', 'bidRequirements', 'quals', 'priorityRight', 'priorityInLibrary', 'priorityTenant', 'priorityTenantCert'] },
-  { key: 'deposit', label: '保证金设置', fields: ['depositWay', 'deposit', 'depositBank', 'depositAccountName', 'depositAccountNo'] },
-];
+import { COPY_FIELDS, copySections, CopyToTargetModal, fieldCopyable, incompatibleDetail, type ModeInfo } from './copy-to-target';
 
 /** C-105：批量导入标的演示数据（原型不解析真实文件；模拟部分成功、部分失败） */
 const DEMO_IMPORT_ROWS: { name: string; category: string; area: string; province: string; city: string; district: string; address: string; desc: string }[] = [
@@ -66,12 +47,12 @@ export function FillInformationPage() {
   const [projectName, setProjectName] = useState(batch.get().projectName || '');
   /** 项目编号（2026-11-24 用户裁决：非必填，留空发布时自动生成 FZ-YYYY-xxx） */
   const [groupNoInput, setGroupNoInput] = useState(batch.get().groupNo || '');
-  /** 是否与租售方一致（2026-11-19 用户裁决：默认「是」，进入页面即落库） */
+  /** 是否与出租方/处置方一致（2026-11-19 用户裁决：默认「是」，进入页面即落库） */
   const [sameAsLessor, setSameAsLessor] = useState(true);
-  /** 租售方（组织机构选择器；选择后落库，预览页同源展示） */
+  /** 出租方/处置方（组织机构选择器；选择后落库，预览页同源展示） */
   const [lessorName, setLessorName] = useState(batch.get().lessor && batch.get().sameAsLessor === false ? batch.get().lessor : '重庆市渝中区国有资产管理中心');
   const [lessorOpen, setLessorOpen] = useState(false);
-  /** 执行方 / 租售方联系人（受控并落库，contact / lessorContact 合成串供公告正文与门户展示） */
+  /** 受托方 / 出租方/处置方联系人（受控并落库，contact / lessorContact 合成串供公告正文与门户展示） */
   const [execName, setExecName] = useState(batch.get().execContactName || '张明');
   const [execPhone, setExecPhone] = useState(batch.get().execContactPhone || '138 8300 1021');
   const [lessorContactName, setLessorContactName] = useState(batch.get().lessorContactName || '李强');
@@ -79,11 +60,14 @@ export function FillInformationPage() {
   const [curIdx, setCurIdx] = useState(batch.get().currentIdx || 0);
   const [targets, setTargets] = useState<Target[]>(() => batch.targets().map((t) => ({ ...t })));
 
-  /* 步骤条：按竞价方式 × 是否启用评审派生（取当前标的） */
+  /* 步骤条：按竞价方式 × 成交方式派生（2026-12-25 Q3：评审环节由成交方式派生，评分最高＝有评审） */
+  const flowMode: 'lease' | 'dispose' = isLease ? 'lease' : 'dispose';
+  const ft = flowTerms(flowMode);
   const formMode = targets[0]?.mode || 'auction';
-  const formEvalOn = rules.showEval(formMode) && targets.some((t) => rules.evalLocked(t.mode, t.winRule) || t.evaluation === 'yes');
-  const flowSteps = rules.flowSteps(formMode, formEvalOn);
+  const formEvalOn = targets.some((t) => rules.evalLocked(t.mode, t.winRule));
+  const flowSteps = rules.flowSteps(formMode, formEvalOn, flowMode);
   const isAgent = searchParams.get('org') === 'agent';
+  const copySecs = useMemo(() => copySections(flowMode), [flowMode]);
 
   const toast = (msg: string) => message.info(msg);
   const targetsMemo = useMemo(() => targets, [targets]);
@@ -119,20 +103,23 @@ export function FillInformationPage() {
       copy.short = (copy.short || '') + '（副本）';
       copy.name = (copy.name || '') + '（副本）';
       copy.filled = false;
-      /* D-20 复制建议修改标记：名称 / 面积 / 地址 / 描述 / 图片 / 附件 / 保证金金额 / 优先权人名称 / 证件号为复制后须重点核对处，标红提示逐项调整 */
-      copy.copyFlags = ['name', 'area', 'address', 'imgs', 'desc', 'attaches', 'deposit', 'priorityTenant', 'priorityTenantCert'];
+      /* 2026-12-25 Q6：保证金金额复制标的不带入（只带入缴纳方式与账户信息），须重新录入 */
+      copy.deposit = 0;
+      /* D-20 复制建议修改标记：名称 / 面积 / 地址 / 描述 / 图片 / 附件 / 原承租人名称 / 证件号为复制后须重点核对处，标红提示逐项调整 */
+      copy.copyFlags = ['name', 'area', 'address', 'imgs', 'desc', 'attaches', 'priorityTenant', 'priorityTenantCert'];
       const next = [...prev];
       next.splice(i + 1, 0, copy);
       const busCopy = { ...JSON.parse(JSON.stringify(batch.targets()[i])) };
       busCopy.short = copy.short;
       busCopy.name = copy.name;
       busCopy.filled = false;
+      busCopy.deposit = 0;
       busCopy.copyFlags = copy.copyFlags;
       batch.targets().splice(i + 1, 0, busCopy);
       return next;
     });
     setCurIdx(i + 1);
-    message.success('已复制此标的：红色「建议修改」标记处须逐项调整（图片不复制须重新上传；附件与保证金金额带入源标的内容，须核对更新）');
+    message.success('已复制当前标的：红色「建议修改」标记处须逐项调整（图片不复制须重新上传；附件带入源标的内容，须核对更新；' + ft.deposit + '金额不带入，须重新录入）');
   };
 
   const removeTarget = (i: number) => {
@@ -149,13 +136,17 @@ export function FillInformationPage() {
     message.success('已删除标的');
   };
 
-  /* ---------- C-105：批量导入标的基本信息 ---------- */
+  /* ---------- C-105：批量导入标的基本信息（2026-12-24 样式对齐截图：步骤2仅解析、同步才落库） ---------- */
   const [importOpen, setImportOpen] = useState(false);
   const [importFile, setImportFile] = useState('');
-  /* ---------- C-105：复制到已有标的 ---------- */
+  const [importResult, setImportResult] = useState<{
+    ok: typeof DEMO_IMPORT_ROWS;
+    issues: { line: number; name: string; reason: string }[];
+  } | null>(null);
+  /* ---------- C-105：从已有标的带入（2026-12-24 字段级勾选） ---------- */
   const [copyToOpen, setCopyToOpen] = useState(false);
   const [copyTargetIdxs, setCopyTargetIdxs] = useState<number[]>([]);
-  const [copySections, setCopySections] = useState<string[]>([]);
+  const [copyFields, setCopyFields] = useState<string[]>([]);
 
   const downloadTargetTemplate = () => {
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -186,25 +177,30 @@ export function FillInformationPage() {
     URL.revokeObjectURL(a.href);
   };
 
-  const doImport = () => {
-    if (!importFile) {
-      message.warning('请先选择导入文件');
-      return;
-    }
+  /* 步骤2：仅解析文件内容，不落库；结果区只显示结果描述与问题行 */
+  const parseImport = (fileName: string) => {
+    if (!fileName) return;
     const ok: typeof DEMO_IMPORT_ROWS = [];
-    const fails: string[] = [];
+    const issues: { line: number; name: string; reason: string }[] = [];
     DEMO_IMPORT_ROWS.forEach((r, i) => {
       const line = i + 2;
       if (!String(r.name).trim()) {
-        fails.push('第 ' + line + ' 行：标的名称必填');
+        issues.push({ line, name: r.name, reason: '标的名称必填' });
         return;
       }
       if (AREA_REQUIRED.includes(r.category) && !String(r.area).trim()) {
-        fails.push('第 ' + line + ' 行「' + r.name + '」：该类别标的面积必填');
+        issues.push({ line, name: r.name, reason: '该类别标的面积必填' });
         return;
       }
       ok.push(r);
     });
+    setImportResult({ ok, issues });
+  };
+
+  /* 同步导入结果：解析通过后点击才真正落库 */
+  const doImport = () => {
+    if (!importResult) return;
+    const { ok, issues } = importResult;
     let added = 0;
     let updated = 0;
     setTargets((prev) => {
@@ -235,11 +231,12 @@ export function FillInformationPage() {
     });
     setImportOpen(false);
     setImportFile('');
-    if (fails.length === 0) {
+    setImportResult(null);
+    if (issues.length === 0) {
       message.success('导入成功：新增 ' + added + ' 个标的' + (updated ? '，覆盖已导入 ' + updated + ' 个标的' : ''));
     } else {
       message.warning(
-        '导入完成（部分成功）：成功 ' + ok.length + ' 行（新增 ' + added + '、覆盖 ' + updated + '）；失败 ' + fails.length + ' 行：' + fails.join('；'),
+        '导入完成（部分成功）：成功 ' + ok.length + ' 行（新增 ' + added + '、覆盖 ' + updated + '）；失败 ' + issues.length + ' 行',
       );
     }
   };
@@ -250,51 +247,85 @@ export function FillInformationPage() {
       message.warning('当前批次只有 1 个标的，没有可复制的其他已有标的');
       return;
     }
-    setCopyTargetIdxs(others); // 目标标的默认全选
-    setCopySections([]); // 复制条目默认一个都不选
+    setCopyTargetIdxs(others);
+    setCopyFields([]);
     setCopyToOpen(true);
   };
 
+  const srcTarget = targets[curIdx];
+  const sourceMode: ModeInfo = {
+    mode: srcTarget?.mode || 'one-time',
+    auctionSubMode: srcTarget?.auctionSubMode,
+    winRule: srcTarget?.winRule,
+  };
+  const modeOf = (t: Target): ModeInfo => ({ mode: t.mode, auctionSubMode: t.auctionSubMode, winRule: t.winRule });
+  const copyTargets = copyTargetIdxs.map((i) => ({
+    key: String(i),
+    label: '标的 ' + (i + 1) + ' · ' + (targets[i].short || targets[i].name || '未命名标的'),
+    mode: modeOf(targets[i]),
+  }));
   const doCopyTo = () => {
     if (copyTargetIdxs.length === 0) {
       message.warning('请选择目标标的');
       return;
     }
-    if (copySections.length === 0) {
+    if (copyFields.length === 0) {
       message.warning('请选择要复制的条目');
       return;
     }
-    const src = targets[curIdx];
-    if (!src) return;
-    const fields = COPY_SECTIONS.filter((s) => copySections.includes(s.key)).flatMap((s) => s.fields);
-    setTargets((prev) => {
-      const next = prev.map((t, i) => {
-        if (!copyTargetIdxs.includes(i)) return t;
-        const patch: Record<string, unknown> = {};
-        fields.forEach((f) => {
-          patch[f] = (src as unknown as Record<string, unknown>)[f];
-        });
-        return { ...t, ...patch } as Target;
-      });
-      batch.patch({ targets: next });
-      return next;
+    if (!srcTarget) return;
+    const fields = COPY_FIELDS.filter((f) => copyFields.includes(f.key));
+    const issues = incompatibleDetail(sourceMode, copyTargets, copyTargets.map((t) => t.key), copyFields, copySecs);
+    const writable = copyTargetIdxs.filter((i) => {
+      const dstMode = modeOf(targets[i]);
+      return fields.some((f) => fieldCopyable(f.scope, sourceMode, dstMode));
     });
-    setCopyToOpen(false);
-    message.success('已将所选条目覆盖写入 ' + copyTargetIdxs.length + ' 个已有标的');
+    if (!writable.length) {
+      message.warning('所选条目因竞价方式或竞价模式不一致均无法复制，请调整选择');
+      return;
+    }
+    const patchFor = (dst: Target) => {
+      const dstMode = modeOf(dst);
+      const patch: Record<string, unknown> = {};
+      fields.filter((f) => fieldCopyable(f.scope, sourceMode, dstMode)).forEach((f) => {
+        (f.keys || [f.key]).forEach((k) => {
+          patch[k] = (srcTarget as unknown as Record<string, unknown>)[k];
+        });
+      });
+      return patch;
+    };
+    const skipped = issues.reduce((n, x) => n + x.fields.length, 0);
+    Modal.confirm({
+      title: '确认从已有标的带入',
+      content: '将把所选字段覆盖写入 ' + writable.length + ' 个已有标的' +
+        (skipped ? '；另有 ' + issues.length + ' 个标的因竞价方式/模式不一致，' + skipped + ' 处内容将自动跳过' : '') +
+        '，原有对应内容将被覆盖，是否继续？',
+      okText: '确认覆盖',
+      cancelText: '取消',
+      onOk: () => {
+        setTargets((prev) => {
+          const next = prev.map((t, i) => (writable.includes(i) ? { ...t, ...patchFor(t) } as Target : t));
+          batch.patch({ targets: next });
+          return next;
+        });
+        setCopyToOpen(false);
+        message.success('已将所选条目覆盖写入 ' + writable.length + ' 个已有标的' + (skipped ? '，自动跳过 ' + skipped + ' 处不兼容内容' : ''));
+      },
+    });
   };
 
   /** 批次级公共信息变更（REQ-V4-05） */
   const patchBatch = (patch: Partial<Batch>) => batch.patch(patch);
 
   /* 组织形式落库（REQ-75 委托流转 / 自主组织，2026-11-12）：?org=self|agent 随批次保存，
-     开标结果确认页按它派生委托流转门控；租售执行方名称随组织形式落库（2026-11-25：预览同源展示）；
+     开标结果确认页按它派生委托流转门控；受托方名称随组织形式落库（2026-11-25：预览同源展示）；
      代理机构给默认选中值，避免「下一步」校验误报 */
   useEffect(() => {
     patchBatch({
       orgType: isAgent ? 'agent' : 'self',
       sameAsLessor: true,
-      execOrg: isAgent ? '重庆渝中招标代理有限公司' : '重庆市渝中区机关事务管理局',
-      ...(isAgent && !batch.get().agentOrg ? { agentOrg: '重庆渝中招标代理有限公司' } : {}),
+      execOrg: isAgent ? '重庆渝中租售代理有限公司' : '重庆市渝中区机关事务管理局',
+      ...(isAgent && !batch.get().agentOrg ? { agentOrg: '重庆渝中租售代理有限公司' } : {}),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -312,10 +343,10 @@ export function FillInformationPage() {
       errs[k] = msg;
     };
     if (!projectName.trim()) put('projectName', '请输入项目名称');
-    if (!execName.trim()) put('execName', '请输入执行方联系人');
+    if (!execName.trim()) put('execName', '请输入受托方联系人');
     if (!phoneOk(execPhone)) put('execPhone', '手机号格式不正确（11 位手机号）');
     if (!sameAsLessor) {
-      if (!lessorContactName.trim()) put('lessorContactName', '请输入租售方联系人');
+      if (!lessorContactName.trim()) put('lessorContactName', '请输入' + ft.lessor + '联系人');
       if (!phoneOk(lessorContactPhone)) put('lessorContactPhone', '手机号格式不正确（11 位手机号）');
     }
     if (isAgent && !batch.get().agentOrg) put('agentOrg', '请选择代理机构');
@@ -332,9 +363,9 @@ export function FillInformationPage() {
       if (!x.address?.trim()) miss('address', '请输入详细地址');
       if (!x.desc?.trim()) miss('desc', '请输入标的描述');
       if (isLease) {
-        if (!Number(x.stockLimit)) miss('stockLimit', '请输入最低限价（月租金）');
+        if (!Number(x.stockLimit)) miss('stockLimit', '请输入底价（月租金）');
       } else if (!Number(x.price)) {
-        miss('price', x.mode === 'auction' ? '请输入竞价起始价' : '请输入起始价格 / 限价');
+        miss('price', x.mode === 'auction' ? '请输入底价' : '请输入底价');
       }
       if (x.mode === 'auction') {
         /* 固定期限竞价才有固定报名 / 竞价时间字段；倒计时模式（countdown）无报名截止 / 竞价起止输入项，不校验；
@@ -357,9 +388,9 @@ export function FillInformationPage() {
         if (x.autoDelay && !/^[1-9]\d*$/.test(String(x.delayTimeValue ?? '').trim())) {
           miss('delayTimeValue', '延期时间须为正整数天数');
         }
-        if (x.responseRequired && !x.responseNote?.trim()) miss('responseNote', '请填写响应文件上传说明');
+        if (x.responseRequired && !x.responseNote?.trim()) miss('responseNote', '请填写响应文件要求');
       }
-      if (x.depositWay !== '无' && !Number(x.deposit)) miss('deposit', '请输入保证金金额');
+      if (x.depositRequired !== false && !Number(x.deposit)) miss('deposit', '请输入' + ft.deposit + '金额');
     });
     return { errs, firstBadTarget, firstKey: Object.keys(errs)[0] || '' };
   };
@@ -395,7 +426,6 @@ export function FillInformationPage() {
     { href: '#sec-mode', label: '竞价方式', sub: true },
     { href: '#sec-basic', label: '标的基本信息', sub: true },
     { href: '#sec-price', label: ctAuction ? '竞价设置' : '价格设置', sub: true },
-    { href: '#sec-attach', label: '相关附件', sub: true },
   ];
   if (ctAuction) {
     navItems.push({ href: '#sec-signup', label: '报名设置', sub: true });
@@ -405,8 +435,9 @@ export function FillInformationPage() {
     navItems.push({ href: '#sec-quotetime', label: '报价时间', sub: true });
     navItems.push({ href: '#sec-rule', label: '成交规则', sub: true });
   }
-  navItems.push({ href: '#sec-req', label: '竞买要求', sub: true });
-  navItems.push({ href: '#sec-deposit', label: '保证金设置', sub: true });
+  navItems.push({ href: '#sec-req', label: ft.party + '要求', sub: true });
+  navItems.push({ href: '#sec-deposit', label: ft.deposit, sub: true });
+  navItems.push({ href: '#sec-attach', label: '相关附件', sub: true });
 
   return (
     <PageWrap title="填写标的信息">
@@ -442,7 +473,7 @@ export function FillInformationPage() {
         </nav>
 
         <div style={{ flex: 1, minWidth: 0 }}>
-          {/* 基础信息（D-15：批次级项目名称 + 执行方/租售方联系人、租售方、代理机构；D-17：收付款账户与保证金缴纳方式已下沉「标的信息」逐标的设置；REQ-V4-06：发布时复制进本批次每个标的） */}
+          {/* 基础信息（D-15：批次级项目名称 + 受托方/出租方/处置方联系人、出租方/处置方、代理机构；D-17：收付款账户与保证金缴纳方式已下沉「标的信息」逐标的设置；REQ-V4-06：发布时复制进本批次每个标的） */}
           <Section title="基础信息">
             <div id="public" style={{ scrollMarginTop: 72 }} />
             <FormItem label="流转方式" required wide>
@@ -495,10 +526,10 @@ export function FillInformationPage() {
             </FormItem>
             <div style={{ maxWidth: 860 }}>
               <Grid cols={2}>
-                <FormItem label="租售执行方" required>
-                  <Input readOnly style={{ background: '#fafafa' }} value={isAgent ? '重庆渝中招标代理有限公司' : '重庆市渝中区机关事务管理局'} />
+                <FormItem label="受托方" required>
+                  <Input readOnly style={{ background: '#fafafa' }} value={isAgent ? '重庆渝中租售代理有限公司' : '重庆市渝中区机关事务管理局'} />
                 </FormItem>
-                <FormItem label="是否与租售方一致">
+                <FormItem label={'是否与' + ft.lessor + '一致'}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <Switch checked={sameAsLessor} onChange={(v) => { setSameAsLessor(v); patchBatch({ sameAsLessor: v }); }} />
                     <span>{sameAsLessor ? '是' : '否'}</span>
@@ -507,7 +538,7 @@ export function FillInformationPage() {
               </Grid>
             </div>
             {/* 2026-11-25：联系人受控落库——contact / lessorContact 合成串随批次保存，公告预览/门户同源动态展示 */}
-            <FormItem label="执行方联系人" required error={errs['execName']} fieldId={errs['execName'] ? 'execName' : undefined}>
+            <FormItem label="受托方联系人" required error={errs['execName']} fieldId={errs['execName'] ? 'execName' : undefined}>
               <Input
                 value={execName}
                 onChange={(e) => {
@@ -516,7 +547,7 @@ export function FillInformationPage() {
                 }}
               />
             </FormItem>
-            <FormItem label="执行方联系手机号" required error={errs['execPhone']} fieldId={errs['execPhone'] ? 'execPhone' : undefined}>
+            <FormItem label="受托方联系手机号" required error={errs['execPhone']} fieldId={errs['execPhone'] ? 'execPhone' : undefined}>
               <Input
                 value={execPhone}
                 onChange={(e) => {
@@ -527,13 +558,13 @@ export function FillInformationPage() {
             </FormItem>
             {!sameAsLessor && (
               <>
-                <FormItem label="租售方" required>
+                <FormItem label={ft.lessor} required>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                    <Input readOnly style={{ flex: 1, background: '#fafafa' }} value={lessorName} placeholder="请选择租售方（组织）" />
+                    <Input readOnly style={{ flex: 1, background: '#fafafa' }} value={lessorName} placeholder={'请选择' + ft.lessor + '（组织）'} />
                     <Button className={btnSecondary} onClick={() => setLessorOpen(true)}>选择</Button>
                   </div>
                 </FormItem>
-                <FormItem label="租售方联系人" required error={errs['lessorContactName']} fieldId={errs['lessorContactName'] ? 'lessorContactName' : undefined}>
+                <FormItem label={ft.lessor + '联系人'} required error={errs['lessorContactName']} fieldId={errs['lessorContactName'] ? 'lessorContactName' : undefined}>
                   <Input
                     value={lessorContactName}
                     onChange={(e) => {
@@ -542,7 +573,7 @@ export function FillInformationPage() {
                     }}
                   />
                 </FormItem>
-                <FormItem label="租售方联系手机号" required error={errs['lessorContactPhone']} fieldId={errs['lessorContactPhone'] ? 'lessorContactPhone' : undefined}>
+                <FormItem label={ft.lessor + '联系手机号'} required error={errs['lessorContactPhone']} fieldId={errs['lessorContactPhone'] ? 'lessorContactPhone' : undefined}>
                   <Input
                     value={lessorContactPhone}
                     onChange={(e) => {
@@ -603,9 +634,9 @@ export function FillInformationPage() {
                 </span>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <Button type="primary" onClick={addTarget}>＋ 添加标的</Button>
-                  <Button type="primary" onClick={() => copyTarget(curIdx)}>⧉ 复制此标的</Button>
+                  <Button type="primary" onClick={() => copyTarget(curIdx)}>⧉ 复制当前标的</Button>
                   <Button onClick={() => setImportOpen(true)}>导入</Button>
-                  <Button onClick={openCopyTo}>复制到已有标的</Button>
+                  <Button onClick={openCopyTo}>从已有标的带入</Button>
                   <Button className="btn-danger-tint" onClick={() => removeTarget(curIdx)}>✕ 删除当前标的</Button>
                 </div>
               </div>
@@ -622,7 +653,6 @@ export function FillInformationPage() {
       </div>
       <StickyActionBar>
         {/* D-21：预览＝新标签页打开「公告预览（只读）」独立页，不触发下一步流转；发布流程第 3 步仍走 preview-publish */}
-        <Button size="large" onClick={() => openTab('/admin/notice-preview')}>预览</Button>
         <Button
           size="large"
           onClick={() => {
@@ -634,9 +664,10 @@ export function FillInformationPage() {
               message.error('延期时间须为正整数天数（正整数、无上限），请修正后再保存');
               return;
             }
-            message.success('已暂存为草稿');
+            message.success('已保存草稿');
           }}
-        >暂存</Button>
+        >保存草稿</Button>
+        <Button size="large" onClick={() => openTab('/admin/notice-preview')}>预览公告</Button>
         <Button
           type="primary"
           size="large"
@@ -657,105 +688,106 @@ export function FillInformationPage() {
             navigate('/admin/preview-publish');
           }}
         >
-          下一步
+          发布公告
         </Button>
       </StickyActionBar>
 
-      {/* C-105：批量导入标的基本信息（模板下载 + 失败行反馈 + 再次导入覆盖已成功行） */}
+      {/* C-105：导入标的物（2026-12-24 样式对齐截图：步骤2仅解析、同步导入结果才落库） */}
       <Modal
         open={importOpen}
-        title="导入标的基本信息"
-        width={560}
+        title="导入标的物 — 本批次"
+        width={520}
         onCancel={() => {
           setImportOpen(false);
           setImportFile('');
+          setImportResult(null);
         }}
-        onOk={doImport}
-        okText="确认导入"
-        cancelText="取消"
+        footer={
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button disabled={!importResult || importResult.ok.length === 0} onClick={doImport}>同步导入结果</Button>
+            <Button onClick={() => {
+              setImportOpen(false);
+              setImportFile('');
+              setImportResult(null);
+            }}>关闭</Button>
+          </div>
+        }
       >
-        <div style={{ lineHeight: '22px' }}>
-          <div style={{ marginBottom: 10 }}>
-            仅导入<strong>标的基本信息</strong>分区字段（标的名称 / 标的类别 / 面积 / 省 / 市 / 区 / 详细地址 / 标的描述），图片与其他分区不导入。
-            标的名称必填，面积按标的类别条件必填；部分行失败时成功行保留，修正后再次导入将按标的名称覆盖已成功导入的标的。
-          </div>
-          <div style={{ marginBottom: 10 }}>
-            <Button onClick={downloadTargetTemplate}>下载导入模板</Button>
-          </div>
+        <div style={{ display: 'flex', gap: 12, marginBottom: 14 }}>
+          <Button onClick={downloadTargetTemplate}>步骤1：下载导入模板</Button>
           <Upload
             accept=".xls,.xlsx"
             maxCount={1}
+            showUploadList={false}
             beforeUpload={(file) => {
               setImportFile(file.name);
+              parseImport(file.name);
               return false;
             }}
-            onRemove={() => setImportFile('')}
           >
-            <Button>选择导入文件</Button>
+            <Button type="primary">步骤2：导入标的物</Button>
           </Upload>
-          {importFile && <div style={{ marginTop: 6, fontSize: 13, color: 'rgba(0,0,0,.65)' }}>已选择：{importFile}</div>}
+        </div>
+        <div style={{ fontSize: 13, color: 'rgba(0,0,0,.65)', lineHeight: '22px', marginBottom: 8 }}>
+          导入的标的将追加到本批次，不影响已有标的
+        </div>
+        <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', lineHeight: '20px', marginBottom: 14 }}>
+          请先核对导入结果，点击「同步导入结果」后才会更新到本批次；关闭弹窗不会同步。
+        </div>
+        <div style={{ borderTop: '1px solid #f0f0f0', paddingTop: 14, minHeight: 120 }}>
+          {!importResult ? (
+            <div style={{ fontSize: 13, color: 'rgba(0,0,0,.45)' }}>导入结果将在此展示</div>
+          ) : (
+            <div style={{ fontSize: 13, lineHeight: '22px' }}>
+              <div style={{ marginBottom: 8 }}>
+                解析完成：共 {importResult.ok.length + importResult.issues.length} 行，其中成功 {importResult.ok.length} 行、存在问题 {importResult.issues.length} 行。
+              </div>
+              {importResult.issues.length > 0 && (
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                  <thead>
+                    <tr style={{ background: '#fafafa', textAlign: 'left' }}>
+                      <th style={{ padding: '6px 8px', border: '1px solid #f0f0f0' }}>行号</th>
+                      <th style={{ padding: '6px 8px', border: '1px solid #f0f0f0' }}>标的名称</th>
+                      <th style={{ padding: '6px 8px', border: '1px solid #f0f0f0' }}>问题描述</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {importResult.issues.map((x) => (
+                      <tr key={x.line}>
+                        <td style={{ padding: '6px 8px', border: '1px solid #f0f0f0' }}>第 {x.line} 行</td>
+                        <td style={{ padding: '6px 8px', border: '1px solid #f0f0f0' }}>{x.name || '—'}</td>
+                        <td style={{ padding: '6px 8px', border: '1px solid #f0f0f0', color: '#ff4d4f' }}>{x.reason}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
         </div>
       </Modal>
 
-      {/* C-105：复制到已有标的（目标标的默认全选 / 复制条目按分区勾选、默认一个都不选） */}
-      <Modal
+      {/* 2026-12-24：从已有标的带入（字段级勾选 + 竞价方式/模式兼容提示） */}
+      <CopyToTargetModal
         open={copyToOpen}
-        title="复制到已有标的"
-        width={560}
+        sourceMode={sourceMode}
+        targets={copyTargets}
+        sections={copySecs}
+        selectedTargets={copyTargets.map((t) => t.key)}
+        selectedFields={copyFields}
+        onTargetsChange={(keys) => setCopyTargetIdxs(keys.map(Number))}
+        onFieldsChange={setCopyFields}
         onCancel={() => setCopyToOpen(false)}
         onOk={doCopyTo}
-        okText="确认复制"
-        cancelText="取消"
-      >
-        <div style={{ lineHeight: '22px' }}>
-          <div style={{ fontWeight: 600, marginBottom: 6 }}>选择目标标的（默认全选）</div>
-          <div style={{ marginBottom: 8 }}>
-            <Checkbox
-              indeterminate={copyTargetIdxs.length > 0 && copyTargetIdxs.length < targets.length - 1}
-              checked={targets.length > 1 && copyTargetIdxs.length === targets.length - 1}
-              onChange={(e) => {
-                const others = targets.map((_, i) => i).filter((i) => i !== curIdx);
-                setCopyTargetIdxs(e.target.checked ? others : []);
-              }}
-            >
-              全选
-            </Checkbox>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
-            {targets.map((t, i) =>
-              i === curIdx ? null : (
-                <Checkbox
-                  key={i}
-                  checked={copyTargetIdxs.includes(i)}
-                  onChange={(e) => setCopyTargetIdxs(e.target.checked ? Array.from(new Set([...copyTargetIdxs, i])) : copyTargetIdxs.filter((x) => x !== i))}
-                >
-                  标的 {i + 1} · {t.short || t.name || '未命名标的'}
-                </Checkbox>
-              ),
-            )}
-          </div>
-          <div style={{ fontWeight: 600, marginBottom: 6 }}>选择要复制的条目（默认一个都不选）</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {COPY_SECTIONS.map((s) => (
-              <Checkbox
-                key={s.key}
-                checked={copySections.includes(s.key)}
-                onChange={(e) => setCopySections(e.target.checked ? [...copySections, s.key] : copySections.filter((x) => x !== s.key))}
-              >
-                {s.label}
-              </Checkbox>
-            ))}
-          </div>
-        </div>
-      </Modal>
+      />
 
-      {/* 租售方选择器 */}
+      {/* 出租方/处置方选择器 */}
       <OrgPicker
         open={lessorOpen}
-        title="选择租售方"
+        title={'选择' + ft.lessor}
         current={lessorName}
         onClose={() => setLessorOpen(false)}
-        onPick={(n) => { setLessorName(n); setLessorOpen(false); patchBatch({ lessor: n }); message.success('已选择租售方：' + n); }}
+        onPick={(n) => { setLessorName(n); setLessorOpen(false); patchBatch({ lessor: n }); message.success('已选择' + ft.lessor + '：' + n); }}
       />
     </PageWrap>
   );
@@ -763,7 +795,7 @@ export function FillInformationPage() {
 
 /* 代理机构选择器（委托代理时出现，C-73） */
 function Select2({ onPick }: { onPick: (v: string) => void }) {
-  const [v, setV] = useState('重庆渝中招标代理有限公司');
+  const [v, setV] = useState('重庆渝中租售代理有限公司');
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -774,7 +806,7 @@ function Select2({ onPick }: { onPick: (v: string) => void }) {
         onPick(e.target.value);
       }}
     >
-      <Radio value="重庆渝中招标代理有限公司">重庆渝中招标代理有限公司</Radio>
+      <Radio value="重庆渝中租售代理有限公司">重庆渝中租售代理有限公司</Radio>
       <Radio value="重庆市公共资源交易中心">重庆市公共资源交易中心</Radio>
       <Button size="small" className={btnSecondary} style={{ marginLeft: 8 }} onClick={() => setOpen(true)}>
         选择

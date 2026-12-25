@@ -1,7 +1,7 @@
 ﻿/* =========================================================
-   可参与标的（供应商侧）——移植 asset-lease-v2/admin/available-targets.html
+   可参与标的（竞租方/竞买方侧）——移植 asset-lease-v2/admin/available-targets.html
    行数据从 domain 总线派生（编号 / 项目 / 标的 / 时间窗与门户端同源，
-   跳转以 ?p=&i= 精确命中对应标的）；「我的参与状态」为供应商侧演示轮换。
+   跳转以 ?p=&i= 精确命中对应标的）；「我的参与状态」为竞租方/竞买方侧演示轮换。
    操作按钮按「参与状态 × 竞价模式」渲染（v2 renderOps 逐字还原）。
    ========================================================= */
 
@@ -19,7 +19,7 @@ function short(s: string): string {
   return (s || '').replace('T', ' ').slice(5, 16);
 }
 
-/** 演示轮换：供应商参与状态（domain 不承载供应商侧状态） */
+/** 演示轮换：竞租方/竞买方参与状态（domain 不承载竞租方/竞买方侧状态） */
 function stateOf(i: number): '未报名' | '已报名未报价' {
   return i % 2 === 0 ? '未报名' : '已报名未报价';
 }
@@ -42,18 +42,18 @@ function ts(s: string): number {
 }
 
 /** 操作按「参与状态 × 竞价方式 × 当前时间窗」派生：
-    在线公开竞价＝报名（报名须知→网上报名）→ 资格预审 → 在线竞价（竞拍须知→竞拍大厅，仅竞价窗内）；
-    一次性报价 / 综合评分＝报价时间窗内报名+报价（报价须知→网上报名-报价页，2026-11-12 用户裁决） */
+    在线竞价＝报名（报名须知→网上报名）→ 资格审核 → 在线竞价（竞拍须知→竞拍大厅，仅竞价窗内）；
+    一次报价 / 综合评审＝报价时间窗内报名+报价（报价须知→网上报名-报价页，2026-11-12 用户裁决） */
 function mainOp(r: AvailRow): { text: string; to: string } | { wait: string } {
   const st = stateOf(ROWS.indexOf(r));
   const no = '?no=' + r.code;
   const now = Date.now();
-  if (r.bidText === '在线公开竞价') {
+  if (r.bidText === '在线竞价') {
     if (now < ts(r.signupStartIso)) return { wait: '报名未开始' };
     if (now < ts(r.signupEndIso)) {
-      return st === '未报名' ? { text: '报名', to: '/admin/signup-notice' + no } : { wait: '已报名，等待资格预审' };
+      return st === '未报名' ? { text: '报名', to: '/admin/signup-notice' + no } : { wait: '已报名，等待资格审核' };
     }
-    if (now < ts(r.start)) return { wait: '等待资格预审' };
+    if (now < ts(r.start)) return { wait: '等待资格审核' };
     if (now < ts(r.end)) return { text: '参与竞价', to: '/admin/auction-notice' + no };
     return { wait: '竞价已结束' };
   }
@@ -82,7 +82,7 @@ export function AvailableTargetsPage() {
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
 
-  /** 按已应用条件过滤（查询按钮生效；REQ-V4-12：竞买方侧去「项目名称」字段） */
+  /** 按已应用条件过滤（查询按钮生效；REQ-V4-12：竞租方/竞买方侧去「项目名称」字段） */
   const rows = ROWS.filter(
     (r) =>
       (!applied.no || r.code.includes(applied.no)) &&
@@ -114,19 +114,20 @@ export function AvailableTargetsPage() {
   return (
     <PageWrap
       title="可参与标的"
+      className="admin-list-page"
       extra={
         <Button
           onClick={() => {
             const next = !isPerson;
             setIsPerson(next);
-            message.info(next ? '已切换为个人用户：不展示租售执行方 / 租售方筛选' : '已切换为供应商');
+            message.info(next ? '已切换为个人用户：不展示受托方 / 出租方/处置方筛选' : '已切换为竞租方/竞买方');
           }}
         >
-          {isPerson ? '切换为供应商（PROVIDER）' : '切换为个人用户（PERSON）'}
+          {isPerson ? '切换为竞租方/竞买方（PROVIDER）' : '切换为个人用户（PERSON）'}
         </Button>
       }
     >
-      <div style={{ fontSize: 13, color: 'rgba(0,0,0,.45)', marginBottom: 12 }}>
+      <div style={{ fontSize: 13, color: '#8c8c8c', marginBottom: 12 }}>
         仅返回已发布需求公告、报名或报价时间窗未结束、且你尚未完成参与动作的标的
       </div>
 
@@ -138,27 +139,27 @@ export function AvailableTargetsPage() {
         }}
       >
         <div>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>标的编号</div>
+          <div style={{ fontSize: 14, color: '#262626', marginBottom: 4 }}>标的编号</div>
           <Input placeholder="如 XJZC-2026" value={kw.no} onChange={(e) => setKw({ ...kw, no: e.target.value })} />
         </div>
         <div>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>标的名称</div>
+          <div style={{ fontSize: 14, color: '#262626', marginBottom: 4 }}>标的名称</div>
           <Input placeholder="如 沿街商铺" value={kw.target} onChange={(e) => setKw({ ...kw, target: e.target.value })} />
         </div>
         <div>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>标的所在地</div>
+          <div style={{ fontSize: 14, color: '#262626', marginBottom: 4 }}>标的所在地</div>
           <Input placeholder="省 / 市 / 区（选到任意级均可）" value={kw.area} onChange={(e) => setKw({ ...kw, area: e.target.value })} />
         </div>
         <div>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>竞价模式</div>
+          <div style={{ fontSize: 14, color: '#262626', marginBottom: 4 }}>竞价模式</div>
           <Select
             style={{ width: '100%' }}
             defaultValue="全部"
-            options={['全部', '一次性报价', '在线公开竞价'].map((s) => ({ value: s, label: s }))}
+            options={['全部', '一次报价（价高者得）', '一次报价（综合评审）', '在线竞价'].map((s) => ({ value: s, label: s }))}
           />
         </div>
         <div>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>流转方式</div>
+          <div style={{ fontSize: 14, color: '#262626', marginBottom: 4 }}>流转方式</div>
           <Select
             style={{ width: '100%' }}
             defaultValue="全部"
@@ -166,7 +167,7 @@ export function AvailableTargetsPage() {
           />
         </div>
         <div>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>公告发布时间</div>
+          <div style={{ fontSize: 14, color: '#262626', marginBottom: 4 }}>公告发布时间</div>
           <Input placeholder="2026-10-01 至 2026-10-31" />
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
@@ -180,24 +181,18 @@ export function AvailableTargetsPage() {
         </div>
       </div>
 
-      {isPerson && (
-        <div style={{ fontSize: 13, color: 'rgba(0,0,0,.45)', marginBottom: 12 }}>
-          个人用户（PERSON）不展示「租售执行方 / 租售方」筛选条件（该字段后端亦不返回）。
-        </div>
-      )}
-
       {/* 计数 + 自动刷新 */}
       <div
         style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12,
         }}
       >
-        <div style={{ fontSize: 14 }}>
+        <div style={{ fontSize: 13 }}>
           共找到 <b>{rows.length}</b> 个可参与标的
-          <span style={{ fontSize: 13, color: 'rgba(0,0,0,.45)' }}>（其中 {DUE_SOON} 个报名即将截止）</span>
+          <span style={{ fontSize: 13, color: '#8c8c8c' }}>（其中 {DUE_SOON} 个报名即将截止）</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <span style={{ fontSize: 13, color: 'rgba(0,0,0,.45)' }}>
+          <span style={{ fontSize: 13, color: '#8c8c8c' }}>
             <span
               style={{
                 display: 'inline-block', width: 8, height: 8, borderRadius: 4,
@@ -268,7 +263,7 @@ export function AvailableTargetsPage() {
                         <a onClick={() => openTab(op.to)}>{op.text}</a>
                       </>
                     ) : (
-                      <span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>{op.wait}</span>
+                      <span style={{ fontSize: 13, color: '#8c8c8c' }}>{op.wait}</span>
                     )}
                   </div>
                 );

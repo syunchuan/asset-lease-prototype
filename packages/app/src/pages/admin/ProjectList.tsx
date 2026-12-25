@@ -7,26 +7,28 @@
      发布结果公告（委托门控）/ 打印（弹窗勾选文件类别打包下载）
    - 标的行：标的编号定位（?no=）、项目编号列；同一批次发布的标的相邻成组
    - 待办筛选区 / 筛选表单 / 真实分页（每页 10 条）
-   - 平台方＝查看 + 修改公告可见性；供应商＝只读；全局角色切换见右上角
+   - 平台方＝查看 + 修改公告可见性；竞租方/竞买方＝只读；全局角色切换见右上角
    ========================================================= */
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Checkbox, DatePicker, Dropdown, Input, Modal, Popconfirm, Radio, Select, Table, Tabs, Tag, Tooltip, message } from 'antd';
-import { PageWrap } from '../../ui';
+import { PageWrap, TodoTabs } from '../../ui';
 import { openTab } from '../../nav';
-import { autoDelayCheck, autoFinalize, batches, canCancelLongTerm, cancelLongTerm, failNotices, getRole, groupStates, openResults, reviewMaterials, resultCardStates, useStoreVersion } from '../../domain';
+import { autoDelayCheck, autoFinalize, batches, canCancelLongTerm, cancelLongTerm, failNotices, getRole, groupStates, reviewMaterials, resultCardStates, useStoreVersion } from '../../domain';
 import moment from 'moment';
 import { normalizeRole } from '../../access';
 import { PROJECT_ROWS, resultKindLabel, STATUS_COLOR, targetRows, type DemoRow, type TargetRow } from './project-rows';
 
 const OP_TARGETS: Record<string, string> = {
-  '补遗（更正、取消）': '/admin/addendum',
+  更正: '/admin/addendum',
+  延期: '/admin/addendum',
+  取消: '/admin/addendum',
   查看: '/admin/project-detail',
-  资格预审: '/admin/registration',
+  资格审核: '/admin/registration',
   评审: '/admin/review-target',
   确定开标结果: '/admin/open-result',
-  /* 定标环节按钮按竞价方式分文案（2026-11-12 用户裁决）：在线公开竞价＝确定竞价结果，
-     一次性报价 / 综合评分＝确定开标结果；两文案同跳「确定开标结果」页 */
+  /* 定标环节按钮按竞价方式分文案（2026-11-12 用户裁决）：在线竞价＝确定竞价结果，
+     一次报价 / 综合评审＝确定开标结果；两文案同跳「确定开标结果」页 */
   确定竞价结果: '/admin/open-result',
   发布结果公告: '/admin/result-notice',
   完善标的信息: '/admin/fill-information',
@@ -58,15 +60,16 @@ const PROJECT_SCOPED = new Set([
 
 const STATUS_OPTIONS = ['全部状态', '待发布需求公告', '已发布需求公告', '报名待审核', '待竞价', '竞价中', '待评审', '待确认竞价结果', '待确认开标结果', '待发布结果', '已发布结果公告', '竞拍结束', '作废', '暂存', '退回'];
 
-/* 待办 → 分组状态映射（「待审核发布需求公告」即待发布需求公告）；计数按标的行真实统计（2026-11-10 用户裁决，与结算/供应商列表口径一致）
-   「待确认竞价结果」为在线公开竞价专用定标环节状态（2026-11-12 用户裁决新增，与「待确认开标结果」并列） */
-/* 标的选项卡待办（2026-11-26 用户裁决：退回 / 暂存 / 待审核发布需求公告 / 待发布结果公告
-   统一在「我的租售项目」列表处理，标的级不再出现；标的级保留报名审核 / 评审 / 定标环节） */
+/* 待办 → 分组状态映射（「待审核发布需求公告」即待发布需求公告）；计数按标的行真实统计（2026-11-10 用户裁决，与结算/竞租方/竞买方列表口径一致）
+   「待确认竞价结果」为在线竞价专用定标环节状态（2026-11-12 用户裁决新增，与「待确认开标结果」并列） */
+/* 标的选项卡待办（2026-12-24 用户裁决 C-112：标的级亦提供「待发布结果公告」待办，
+   与项目级同保留；标的完成开标结果确认后状态置「待发布结果」，计入本待办） */
 const TODO_DEFS: { label: string; status: string }[] = [
   { label: '报名待审核', status: '报名待审核' },
   { label: '待评审', status: '待评审' },
   { label: '待确认竞价结果', status: '待确认竞价结果' },
   { label: '待确认开标结果', status: '待确认开标结果' },
+  { label: '待发布结果公告', status: '待发布结果' },
 ];
 
 /* 项目选项卡待办（2026-11-26 用户裁决：退回 / 暂存 / 待审核发布需求公告 / 待发布结果公告
@@ -109,7 +112,7 @@ const LESSOR_ORGS = [
 function FItem({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>{label}</div>
+      <div style={{ fontSize: 14, color: '#262626', marginBottom: 4 }}>{label}</div>
       {children}
     </div>
   );
@@ -123,10 +126,10 @@ function inRange(iso: string | undefined, r: [moment.Moment, moment.Moment]): bo
   return m.isSameOrAfter(r[0].startOf('day')) && m.isSameOrBefore(r[1].endOf('day'));
 }
 
-/* 角色映射：执行方（采购人）/ 代理机构 → stock；平台方 → platform；供应商 → 只读视角 */
+/* 角色映射：受托方/ 代理机构 → stock；平台方 → platform；竞租方/竞买方 → 只读视角 */
 function roleKey(role: string): string {
   if (role === '平台方') return 'platform';
-  if (role === '供应商') return 'approval';
+  if (role === '竞租方/竞买方' || role === '竞租方/竞买方') return 'approval';
   return 'stock';
 }
 
@@ -141,11 +144,11 @@ function printItems(r: DemoRow): string[] {
   return [];
 }
 
-/* 执行方（采购人 / 代理机构）操作集——移植老系统 BizUtils.dealSellCanOperate 状态机
+/* 受托方（出租方/处置方 / 代理机构）操作集——移植老系统 BizUtils.dealSellCanOperate 状态机
    （2026-11-10 用户裁决 A：完全对齐老系统；按钮顺序沿用老系统渲染顺序）。
    时间窗口类旗标（inviteWindow / signupAuditWindow / quoteCount / onlineEvaluate / abandon）由演示行声明 */
 function stockOps(r: DemoRow): string[] {
-  /* 2026-11-12 用户裁决：取消「竞买方报价详情」操作——报价详情统一在标的详情页（「查看」）查看 */
+  /* 2026-11-12 用户裁决：取消「竞租方/竞买方报价详情」操作——报价详情统一在标的详情页（「查看」）查看 */
   const print = printItems(r).length ? ['打印'] : [];
   switch (r.status) {
     case '暂存':
@@ -156,23 +159,24 @@ function stockOps(r: DemoRow): string[] {
       return ['删除', '查看'];
     case '已发布需求公告': {
       const ops: string[] = [];
-      if (r.inviteWindow) ops.push('添加受邀竞买方');
-      ops.push('补遗（更正、取消）', '查看');
-      if (r.quoteCount != null) ops.push('报价竞买方数');
-      if (r.signupAuditWindow) ops.push('资格预审');
+      if (r.inviteWindow) ops.push('添加受邀竞租方/竞买方');
+      /* 2026-12-24 用户裁决：三个独立补遗入口（更正 / 延期 / 取消），直达补遗页并预选对应类型 */
+      ops.push('更正', '延期', '取消', '查看');
+      if (r.quoteCount != null) ops.push('报价竞租方/竞买方数');
+      if (r.signupAuditWindow) ops.push('资格审核');
       return ops;
     }
     case '报名待审核':
-      return ['资格预审', '查看'];
+      return ['资格审核', '查看'];
     case '待竞价':
     case '竞价中':
       return ['查看'];
     case '待评审':
       return [...(r.onlineEvaluate ? ['评审'] : []), '查看'];
-    /* 定标环节按钮按竞价方式分文案（2026-11-12 用户裁决）：在线公开竞价＝确定竞价结果 */
+    /* 定标环节按钮按竞价方式分文案（2026-11-12 用户裁决）：在线竞价＝确定竞价结果 */
     case '待确认竞价结果':
     case '待确认开标结果':
-      return [...print, '查看', r.bid === '在线公开竞价' ? '确定竞价结果' : '确定开标结果'];
+      return [...print, '查看', r.bid === '在线竞价' ? '确定竞价结果' : '确定开标结果'];
     case '待发布结果':
       return [...print, '发布结果公告', '查看'];
     case '已发布结果公告':
@@ -202,11 +206,13 @@ function projectPrintItems(g: DemoRow): string[] {
 }
 
 /** 项目级操作集（2026-11-24 用户裁决：仅编辑（暂存）/ 取消 / 重新发布（排除成交标的）/
-    发布结果公告 / 打印打包 / 详情查看——补遗、资格预审、评审、确定开标结果等一律在标的级完成；
+    发布结果公告 / 打印打包 / 详情查看——补遗、资格审核、评审、确定开标结果等一律在标的级完成；
     canPublish＝组内所有标的完成开标/竞价结果确认或已发布结果，控制「发布结果公告」显隐；
     2026-12-21 C-106：确认完成 / 取消长期挂网后即可在项目列表发起项目级结果公告（可跳过标的结果公告） */
 function projectOps(g: DemoRow, canPublish: boolean): string[] {
   const print = projectPrintItems(g).length ? ['打印'] : [];
+  /* 2026-12-24 C-114：项目列表提供「更正 / 延期 / 取消」三个独立入口（更正/延期默认不选标的，取消默认全选可取消标的） */
+  const addendum = CANCELABLE.has(g.status) ? ['更正', '延期', '取消'] : [];
   switch (g.status) {
     case '暂存':
       return ['编辑', '查看'];
@@ -217,10 +223,10 @@ function projectOps(g: DemoRow, canPublish: boolean): string[] {
       return ['查看'];
     case '待确认竞价结果':
     case '待确认开标结果':
-      return [...print, ...(canPublish ? ['发布结果公告'] : []), '取消', '查看'];
+      return [...print, ...(canPublish ? ['发布结果公告'] : []), ...addendum, '查看'];
     case '待发布结果':
       /* 「发布结果公告」按确认门控显隐（2026-11-24 用户裁决）：所有标的完成确认后才出现 */
-      return [...print, ...(canPublish ? ['发布结果公告'] : []), '取消', '查看'];
+      return [...print, ...(canPublish ? ['发布结果公告'] : []), ...addendum, '查看'];
     case '已发布结果公告':
       return ['重新发布', ...print, '查看'];
     case '竞拍结束':
@@ -230,7 +236,7 @@ function projectOps(g: DemoRow, canPublish: boolean): string[] {
       /* 2026-12-21 C-106：全部标的完成确认或已发布结果后，项目行出现「发布结果公告」（含取消长期挂网后完成确认） */
       return [
         ...(canPublish ? ['发布结果公告'] : []),
-        ...(CANCELABLE.has(g.status) ? ['取消'] : []),
+        ...addendum,
         '查看',
       ];
   }
@@ -251,7 +257,7 @@ export function ProjectListPage() {
     PROJECT_ROWS.forEach((g) => {
       const ov = groupStates.get(g.pIdx);
       if (ov?.statusCls === 'cancel') return;
-      /* 2026-12-21 C-100：一次性报价启用自动延期且到报价截止人数不足的标的，自动发布 [延期] 公告并顺延报价截止（幂等） */
+      /* 2026-12-21 C-100：一次报价启用自动延期且到报价截止人数不足的标的，自动发布 [延期] 公告并顺延报价截止（幂等） */
       autoDelayCheck(g.pIdx);
       if (FINALIZE_OK.has(g.status) || (ov && FINALIZE_OK.has(ov.status))) autoFinalize(g.pIdx);
     });
@@ -262,9 +268,9 @@ export function ProjectListPage() {
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
   /* 删除（老系统 deleteItem）：真实从列表移除演示行 */
   const [deleted, setDeleted] = useState<Record<string, true>>({});
-  /* 项目状态筛选（与待办胶囊同一状态源：点待办写入，手动改下拉等效；再次点同一待办＝取消） */
+  /* 项目状态筛选（仅「全部」待办页签可手动选择；点击待办页签固定为该待办对应状态） */
   const [statusSel, setStatusSel] = useState('全部状态');
-  /* 关键字筛选：输入实时记录，点「查询」才生效（applied 模式，与结算/供应商列表口径一致）；点待办写入状态时清空关键字 */
+  /* 关键字筛选：输入实时记录，点「查询」才生效（applied 模式，与结算/竞租方/竞买方列表口径一致）；点待办写入状态时清空关键字 */
   const [kw, setKw] = useState('');
   const [kwApplied, setKwApplied] = useState('');
   /* 其余查询条件（2026-11-12 用户裁决：下拉 / 时间范围选择即刷新列表，不等「查询」按钮） */
@@ -279,15 +285,18 @@ export function ProjectListPage() {
 
   /* 全量标的行（V4：一行一个标的，REQ-V4-11）；分组行仅作排序与分组级操作的承载 */
   const allTargetRows = useMemo(() => targetRows(), [storeVer]);
-  /* 批次公共信息（租售方 lessor / 租售执行方 execOrg，供下拉过滤按真实字段命中） */
+  /* 批次公共信息（出租方/处置方 lessor / 受托方 execOrg，供下拉过滤按真实字段命中） */
   const bus = useMemo(() => batches.list(), [storeVer]);
+
+  const [targetTodo, setTargetTodo] = useState('all');
 
   const targetRowsSorted = useMemo(() => {
     const dir = sortDir === 'desc' ? -1 : 1;
     const k = kwApplied.trim().toLowerCase();
+    const effStatus = targetTodo === 'all' ? statusSel : targetTodo;
     const visible = allTargetRows
       .filter((t) => !deleted[t.no])
-      .filter((t) => statusSel === '全部状态' || t.g.status === statusSel)
+      .filter((t) => effStatus === '全部状态' || t.status === effStatus)
       .filter((t) => !k || [t.no, t.name, t.groupNo, t.g.name, t.g.noticeName].some((s) => s.toLowerCase().includes(k)))
       .filter((t) => flowSel === '全部' || t.g.flow === flowSel)
       .filter((t) => bidSel === '全部' || t.g.bid === bidSel)
@@ -308,14 +317,14 @@ export function ProjectListPage() {
       return av < bv ? -dir : dir;
     });
     return gs.flatMap((g) => visible.filter((t) => t.g === g));
-  }, [allTargetRows, bus, sortBy, sortDir, deleted, statusSel, kwApplied, flowSel, bidSel, areaSel, execSel, lessorSel, pubRange, endRange]);
+  }, [allTargetRows, bus, sortBy, sortDir, deleted, statusSel, targetTodo, kwApplied, flowSel, bidSel, areaSel, execSel, lessorSel, pubRange, endRange]);
 
   /* 真实分页（每页 10 条）：筛选/排序变化回第 1 页，删除后越界页收敛到末页 */
   const PAGE_SIZE = 10;
   const [page, setPage] = useState(1);
   useEffect(() => {
     setPage(1);
-  }, [statusSel, kwApplied, flowSel, bidSel, areaSel, execSel, lessorSel, pubRange, endRange, sortBy, sortDir]);
+  }, [statusSel, targetTodo, kwApplied, flowSel, bidSel, areaSel, execSel, lessorSel, pubRange, endRange, sortBy, sortDir]);
   const pageCount = Math.max(1, Math.ceil(targetRowsSorted.length / PAGE_SIZE));
   const curPage = Math.min(page, pageCount);
 
@@ -324,6 +333,7 @@ export function ProjectListPage() {
     setKw('');
     setKwApplied('');
     setStatusSel('全部状态');
+    setTargetTodo('all');
     setFlowSel('全部');
     setBidSel('全部');
     setAreaSel('全部区域');
@@ -335,12 +345,12 @@ export function ProjectListPage() {
     setSortDir('desc');
   };
 
-  /* 待办计数：按未删除的标的行真实统计 */
+  /* 待办计数：按未删除的标的行真实统计（用标的级有效状态，完成开标确认后计入「待发布结果」） */
   const todoCount = useMemo(() => {
     const cnt: Record<string, number> = {};
     for (const t of allTargetRows) {
       if (deleted[t.no]) continue;
-      cnt[t.g.status] = (cnt[t.g.status] || 0) + 1;
+      cnt[t.status] = (cnt[t.status] || 0) + 1;
     }
     return cnt;
   }, [allTargetRows, deleted]);
@@ -366,7 +376,7 @@ export function ProjectListPage() {
     message.success('删除标的成功');
   };
 
-  /* 添加受邀竞买方（老系统 ADD_INVITE 页无对应 v3 移植，按「真弹框」口径用弹窗承接，可真实增删） */
+  /* 添加受邀竞租方/竞买方（老系统 ADD_INVITE 页无对应 v3 移植，按「真弹框」口径用弹窗承接，可真实增删） */
   const [inviteRow, setInviteRow] = useState<TargetRow | null>(null);
   const [invitees, setInvitees] = useState<Record<string, string[]>>({});
   const [inviteName, setInviteName] = useState('');
@@ -379,7 +389,7 @@ export function ProjectListPage() {
     if (!name || !inviteRow) return;
     const cur = invitees[inviteRow.no] || [];
     if (cur.includes(name)) {
-      message.warning('该竞买方已在受邀名单中');
+      message.warning('该竞租方/竞买方已在受邀名单中');
       return;
     }
     setInvitees({ ...invitees, [inviteRow.no]: [...cur, name] });
@@ -395,6 +405,8 @@ export function ProjectListPage() {
   const [pKw, setPKw] = useState('');
   const [pKwApplied, setPKwApplied] = useState('');
   const [pStatus, setPStatus] = useState('全部状态');
+  /* 项目列表待办页签：'all'＝全部（状态筛选可用）；其余值＝对应项目状态（状态筛选隐藏） */
+  const [projectTodo, setProjectTodo] = useState('all');
   const [pRange, setPRange] = useState<Range>(null);
 
   /* 分组基础行：PROJECT_ROWS 叠加取消覆盖状态（D-23② 取消后整组置「作废」并持久化）；
@@ -434,20 +446,22 @@ export function ProjectListPage() {
 
   const projectRows = useMemo(() => {
     const k = pKwApplied.trim().toLowerCase();
+    const effStatus = projectTodo === 'all' ? pStatus : projectTodo;
     return projectBaseRows
-      .filter((g) => pStatus === '全部状态' || g.status === pStatus)
+      .filter((g) => effStatus === '全部状态' || g.status === effStatus)
       .filter((g) => {
         if (!k) return true;
         const pn = String(bus[g.pIdx]?.projectName || g.name || '').toLowerCase();
         return pn.includes(k) || (g.noticeName || '').toLowerCase().includes(k);
       })
       .filter((g) => !pRange || inRange(g.sort.publish, pRange));
-  }, [projectBaseRows, pKwApplied, pStatus, pRange, bus]);
+  }, [projectBaseRows, pKwApplied, pStatus, projectTodo, pRange, bus]);
 
   const resetProjectFilters = () => {
     setPKw('');
     setPKwApplied('');
     setPStatus('全部状态');
+    setProjectTodo('all');
     setPRange(null);
   };
 
@@ -464,36 +478,12 @@ export function ProjectListPage() {
   /** 项目名称展示值（D-15 批次级项目名称优先） */
   const projName = (g: DemoRow) => String(bus[g.pIdx]?.projectName || g.name || '');
 
-  /* 项目级「发布结果公告」门控（2026-11-24 用户裁决）：组内所有标的都完成开标确认或竞价结果确认
-     （结果卡非「结果待确认」——人工确认或系统自动废标均算已有结果）后方可发布；
-     委托批次另须已提交委托方确认（REQ-75 发布属委托方终局决策）。
-     未全部确认时操作列不显示「发布结果公告」，不再引导跳转开标结果确认页 */
+  /* 项目级「发布结果公告」门控（2026-12-24 用户裁决 C-112，修正 REQ-75 委托门控）：
+     组内**所有标的**均完成开标结果确认——即每个标的的有效状态为「待发布结果」或「已发布结果公告」——
+     方可发布项目级结果公告；不再以委托方确认（submittedToClient）作为前置条件。
+     未全部确认时操作列不显示「发布结果公告」 */
   const groupCanPublish = (g: DemoRow) =>
-    (groupTargets[g.pIdx] || []).every((t) => {
-      const c = resultCardStates(g.pIdx).find((x) => x.v.idx === t.tIdx);
-      if (!c || c.st.kind === 'unset') return false;
-      const r = openResults.get(g.pIdx, t.tIdx);
-      return bus[g.pIdx]?.orgType === 'self' || !!r?.submittedToClient;
-    });
-
-  /* 取消项目（D-23②；2026-11-24 用户裁决对齐标的级取消口径）：弹窗逐标的检查状态 +
-     录入取消原因（必填），确认后整组置「作废」，发布项目级取消公告与各标的取消公告（可重新发布） */
-  const [cancelRow, setCancelRow] = useState<DemoRow | null>(null);
-  const [cancelReason, setCancelReason] = useState('');
-  const openCancel = (g: DemoRow) => {
-    setCancelRow(g);
-    setCancelReason('');
-  };
-  const confirmCancel = () => {
-    if (!cancelRow) return;
-    if (!cancelReason.trim()) {
-      message.warning('请填写取消原因（必填）');
-      return;
-    }
-    groupStates.save(cancelRow.pIdx, { status: '作废', statusCls: 'cancel', cancelReason: cancelReason.trim() });
-    message.success('项目已取消：项目级取消公告与各标的取消公告已生成，预支付费用退还中，可随时重新发布');
-    setCancelRow(null);
-  };
+    (groupTargets[g.pIdx] || []).every((t) => t.status === '待发布结果' || t.status === '已发布结果公告');
 
   /* 重新发布（D-23③）：部分标的已成交时排除成交标的，剩余标的进入发布流程 */
   const [repubRow, setRepubRow] = useState<DemoRow | null>(null);
@@ -543,9 +533,14 @@ export function ProjectListPage() {
       case '编辑':
         openTab('/admin/fill-information' + q);
         return;
-      case '取消':
-        openCancel(g);
+      /* 2026-12-24 C-114：项目列表的更正 / 延期 / 取消直达对应页面（更正/延期默认不选标的，取消默认全选可取消标的） */
+      case '更正':
+      case '延期':
+      case '取消': {
+        const tp = label === '更正' ? 'fix' : label === '延期' ? 'late' : 'cancel';
+        openTab('/admin/addendum?type=' + tp + '&from=project' + (first ? '&no=' + first.no : ''));
         return;
+      }
       case '重新发布':
         setRepubRow(g);
         return;
@@ -571,7 +566,7 @@ export function ProjectListPage() {
   };
 
   return (
-    <PageWrap title={role === 'platform' ? '租售标的查询' : '我的租售标的'}>
+    <PageWrap title={role === 'platform' ? '租售标的查询' : '我的租售项目'} className="admin-list-page">
       <Tabs
         activeKey={tab}
         onChange={(k) => setTab(k as 'project' | 'target')}
@@ -581,31 +576,26 @@ export function ProjectListPage() {
             label: '我的租售项目',
             children: (
               <div>
-                {/* 项目级待办（2026-11-26 用户裁决：仅退回 / 暂存 / 待发布结果公告三项，仅执行方视角展示；
-                    点击写入项目状态筛选并过滤列表，再次点击取消；与标的级待办胶囊同交互口径） */}
+                {/* 项目级待办（2026-12-25 用户裁决：改为选项卡式并增加「全部」，仅「全部」页签可使用状态筛选；
+                    仅受托方视角展示） */}
                 {role === 'stock' && (
-                  <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-                    {PROJECT_TODOS.map((t) => {
-                      const active = pStatus === t.status;
-                      return (
-                        <span
-                          key={t.label}
-                          onClick={() => {
-                            setPKw('');
-                            setPKwApplied('');
-                            setPStatus(active ? '全部状态' : t.status);
-                          }}
-                          style={{
-                            padding: '6px 16px', border: '1px solid ' + (active ? '#1677ff' : '#91caff'),
-                            borderRadius: 4, cursor: 'pointer', fontSize: 13,
-                            background: active ? '#1677ff' : '#e6f4ff', color: active ? '#fff' : '#1677ff',
-                          }}
-                        >
-                          {t.label}（{projectTodoCount[t.status] || 0}）
-                        </span>
-                      );
-                    })}
-                  </div>
+                  <TodoTabs
+                    value={projectTodo}
+                    onChange={(k) => {
+                      setProjectTodo(k);
+                      setPKw('');
+                      setPKwApplied('');
+                      setPStatus('全部状态');
+                    }}
+                    items={[
+                      { key: 'all', label: '全部', count: projectBaseRows.length },
+                      ...PROJECT_TODOS.map((t) => ({
+                        key: t.status,
+                        label: t.label,
+                        count: projectTodoCount[t.status] || 0,
+                      })),
+                    ]}
+                  />
                 )}
 
                 {/* 项目筛选表单（D-22：项目名称 / 发布时间 / 状态；关键字点查询生效，其余选择即刷新） */}
@@ -624,14 +614,16 @@ export function ProjectListPage() {
                       allowClear
                     />
                   </FItem>
-                  <FItem label="项目状态">
-                    <Select
-                      style={{ width: '100%' }}
-                      value={pStatus}
-                      onChange={(v) => setPStatus(v)}
-                      options={STATUS_OPTIONS.map((s) => ({ value: s, label: s }))}
-                    />
-                  </FItem>
+                  {(role !== 'stock' || projectTodo === 'all') && (
+                    <FItem label="项目状态">
+                      <Select
+                        style={{ width: '100%' }}
+                        value={pStatus}
+                        onChange={(v) => setPStatus(v)}
+                        options={STATUS_OPTIONS.map((s) => ({ value: s, label: s }))}
+                      />
+                    </FItem>
+                  )}
                   <FItem label="发布时间范围">
                     <DatePicker.RangePicker
                       style={{ width: '100%' }}
@@ -646,8 +638,8 @@ export function ProjectListPage() {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', margin: '8px 0 12px' }}>
-                  <span style={{ fontSize: 13, color: 'rgba(0,0,0,.45)' }}>
-                    共找到 <b style={{ color: '#1677ff' }}>{projectRows.length}</b> 个项目
+                  <span style={{ fontSize: 13, color: '#8c8c8c' }}>
+                    共找到 <b style={{ color: '#1890ff' }}>{projectRows.length}</b> 个项目
                   </span>
                 </div>
 
@@ -667,14 +659,14 @@ export function ProjectListPage() {
                       render: (_, g) => (
                         <div>
                           <div style={{ fontWeight: 500 }}>{projName(g)}</div>
-                          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 4 }}>
+                          <div style={{ fontSize: 13, color: '#8c8c8c', marginTop: 4 }}>
                             {g.flow}　|　{g.bid}　|　{g.area}　|　标的 {(groupTargets[g.pIdx] || []).length} 个
                             {bus[g.pIdx]?.orgType !== 'self' && (
                               <Tag color="blue" style={{ marginLeft: 4 }}>委托</Tag>
                             )}
                           </div>
                           {g.noticeName && (
-                            <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 2 }}>
+                            <div style={{ fontSize: 13, color: '#8c8c8c', marginTop: 2 }}>
                               {g.noticeTag ? g.noticeTag + '：' : ''}
                               <a onClick={() => openTab('/portal/notice-detail?p=' + g.pIdx + '&i=0')}>{g.noticeName}</a>
                             </div>
@@ -686,7 +678,7 @@ export function ProjectListPage() {
                       title: '时间信息',
                       width: 270,
                       render: (_, g) => (
-                        <div style={{ fontSize: 12, lineHeight: '18px', color: 'rgba(0,0,0,.45)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <div style={{ fontSize: 13, lineHeight: '18px', color: '#8c8c8c', display: 'flex', flexDirection: 'column', gap: 4 }}>
                           {[{ k: '发布', v: g.publish }, ...g.times].map((t) => (
                             <span key={t.k}>
                               <span style={{ display: 'inline-block', width: 56 }}>{t.k}</span>
@@ -705,7 +697,7 @@ export function ProjectListPage() {
                       title: '操作',
                       width: 220,
                       render: (_, g) => {
-                        /* 平台方 / 供应商＝项目级仅查看；执行方＝D-23 项目级操作集 */
+                        /* 平台方 / 竞租方/竞买方＝项目级仅查看；受托方＝D-23 项目级操作集 */
                         const labels =
                           role === 'platform' || role === 'approval'
                             ? ['查看']
@@ -715,7 +707,7 @@ export function ProjectListPage() {
                             {labels.map((label, i) => (
                               <a
                                 key={i}
-                                style={{ color: label === '取消' ? '#ff4d4f' : '#1677ff' }}
+                                style={{ color: label === '取消' ? '#ff4d4f' : '#1890ff' }}
                                 onClick={() => navProject(label, g)}
                               >
                                 {label}
@@ -735,33 +727,29 @@ export function ProjectListPage() {
             label: '我的租售标的',
             children: (
               <>
-      {/* 1 待办筛选区：老系统仅「租售执行方 / 代理机构」展示，平台方与供应商视角不设待办；点击写入项目状态筛选并过滤列表，再次点击取消 */}
+      {/* 1 待办筛选区：老系统仅「受托方 / 代理机构」展示，平台方与竞租方/竞买方视角不设待办；
+          2026-12-25 用户裁决：改为选项卡式并增加「全部」，仅「全部」页签可使用状态筛选 */}
       {role === 'stock' && (
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-          {TODO_DEFS.map((t) => {
-            const active = statusSel === t.status;
-            return (
-              <span
-                key={t.label}
-                onClick={() => {
-                  setKw('');
-                  setKwApplied('');
-                  setStatusSel(active ? '全部状态' : t.status);
-                }}
-                style={{
-                  padding: '6px 16px', border: '1px solid ' + (active ? '#1677ff' : '#91caff'),
-                  borderRadius: 4, cursor: 'pointer', fontSize: 13,
-                  background: active ? '#1677ff' : '#e6f4ff', color: active ? '#fff' : '#1677ff',
-                }}
-              >
-                {t.label}（{todoCount[t.status] || 0}）
-              </span>
-            );
-          })}
-        </div>
+        <TodoTabs
+          value={targetTodo}
+          onChange={(k) => {
+            setTargetTodo(k);
+            setKw('');
+            setKwApplied('');
+            setStatusSel('全部状态');
+          }}
+          items={[
+            { key: 'all', label: '全部', count: allTargetRows.filter((t) => !deleted[t.no]).length },
+            ...TODO_DEFS.map((t) => ({
+              key: t.status,
+              label: t.label,
+              count: todoCount[t.status] || 0,
+            })),
+          ]}
+        />
       )}
 
-      {/* 2 筛选表单：条件口径对齐老系统 project-manage（编号/名称、区域、状态、竞价模式、流转方式、租售执行方、租售方、需求公告发布时间、报名/报价截止时间）；
+      {/* 2 筛选表单：条件口径对齐老系统 project-manage（编号/名称、区域、状态、竞价模式、流转方式、受托方、出租方/处置方、需求公告发布时间、报名/报价截止时间）；
           下拉与时间范围选择即刷新列表（2026-11-12 用户裁决），关键字仍走「查询」按钮 */}
       <div
         style={{
@@ -778,14 +766,16 @@ export function ProjectListPage() {
             allowClear
           />
         </FItem>
-        <FItem label="标的状态">
-          <Select
-            style={{ width: '100%' }}
-            value={statusSel}
-            onChange={(v) => setStatusSel(v)}
-            options={STATUS_OPTIONS.map((s) => ({ value: s, label: s }))}
-          />
-        </FItem>
+        {(role !== 'stock' || targetTodo === 'all') && (
+          <FItem label="标的状态">
+            <Select
+              style={{ width: '100%' }}
+              value={statusSel}
+              onChange={(v) => setStatusSel(v)}
+              options={STATUS_OPTIONS.map((s) => ({ value: s, label: s }))}
+            />
+          </FItem>
+        )}
         <FItem label="流转方式">
           <Select
             style={{ width: '100%' }}
@@ -799,7 +789,7 @@ export function ProjectListPage() {
             style={{ width: '100%' }}
             value={bidSel}
             onChange={(v) => setBidSel(v)}
-            options={['全部', '一次性报价', '在线公开竞价'].map((s) => ({ value: s, label: s }))}
+            options={['全部', '一次报价（价高者得）', '一次报价（综合评审）', '在线竞价'].map((s) => ({ value: s, label: s }))}
           />
         </FItem>
         {role !== 'approval' && (
@@ -812,7 +802,7 @@ export function ProjectListPage() {
             />
           </FItem>
         )}
-        <FItem label="租售执行方">
+        <FItem label="受托方">
           <Select
             style={{ width: '100%' }}
             showSearch
@@ -824,7 +814,7 @@ export function ProjectListPage() {
             options={EXEC_ORGS.map((s) => ({ value: s, label: s }))}
           />
         </FItem>
-        <FItem label="租售方">
+        <FItem label="出租方/处置方">
           <Select
             style={{ width: '100%' }}
             showSearch
@@ -858,10 +848,10 @@ export function ProjectListPage() {
 
       {/* 2.1 结果计数 + 2.2 排序（排序依据 + 时间方向，选择后列表实时重排） */}
       <div style={{ display: 'flex', alignItems: 'center', margin: '8px 0 12px', gap: 12 }}>
-        <span style={{ fontSize: 13, color: 'rgba(0,0,0,.45)' }}>
-          共找到 <b style={{ color: '#1677ff' }}>{targetRowsSorted.length}</b> 个标的
+        <span style={{ fontSize: 13, color: '#8c8c8c' }}>
+          共找到 <b style={{ color: '#1890ff' }}>{targetRowsSorted.length}</b> 个标的
         </span>
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'rgba(0,0,0,.45)' }}>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#8c8c8c' }}>
           <span>排序依据</span>
           <Select
             style={{ width: 190 }}
@@ -923,10 +913,10 @@ export function ProjectListPage() {
                       <Tag color="blue" style={{ marginLeft: 4 }}>委托</Tag>
                     )}
                   </div>
-                  <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 4 }}>
+                  <div style={{ fontSize: 13, color: '#8c8c8c', marginTop: 4 }}>
                     标的编号 {t.no}　|　项目编号 {t.groupNo || '—'}　|　{t.g.flow}　|　{t.g.bid}　|　{t.g.area}
                   </div>
-                  <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 2 }}>
+                  <div style={{ fontSize: 13, color: '#8c8c8c', marginTop: 2 }}>
                     {noticeTag && (
                       <>
                         {noticeTag}：
@@ -947,7 +937,7 @@ export function ProjectListPage() {
             title: '时间信息',
             width: 270,
             render: (_, tr) => (
-              <div style={{ fontSize: 12, lineHeight: '18px', color: 'rgba(0,0,0,.45)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div style={{ fontSize: 13, lineHeight: '18px', color: '#8c8c8c', display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {[{ k: '发布', v: tr.g.publish }, ...tr.g.times].map((t) => (
                   <span key={t.k}>
                     <span style={{ display: 'inline-block', width: 56 }}>{t.k}</span>
@@ -960,16 +950,17 @@ export function ProjectListPage() {
           {
             title: '状态',
             width: 150,
-            render: (_, tr) => <Tag color={STATUS_COLOR[tr.g.statusCls]}>{tr.g.status}</Tag>,
+            render: (_, tr) => <Tag color={STATUS_COLOR[tr.statusCls]}>{tr.status}</Tag>,
           },
           {
             title: '操作',
             width: 220,
             render: (_, t) => {
-              const r = t.g;
-              /* 平台方＝查看 + 修改公告可见性；供应商＝只读；执行方（采购人）/ 代理机构＝老系统状态机 */
+              /* 2026-12-24 C-112：操作集按标的级有效状态派生（完成开标确认＝待发布结果） */
+              const r = { ...t.g, status: t.status, statusCls: t.statusCls };
+              /* 平台方＝查看 + 修改公告可见性；竞租方/竞买方＝只读；受托方/ 代理机构＝老系统状态机 */
               const baseLabels = role === 'platform' ? ['查看', '修改公告可见性'] : role === 'approval' ? ['查看'] : stockOps(r);
-              /* 2026-12-21 C-101：仅满足「一次性报价启用自动延期且无人报价」或「倒计时竞价报名进行中且无人报名」的标的显示取消长期挂网入口 */
+              /* 2026-12-21 C-101：仅满足「一次报价启用自动延期且无人报价」或「倒计时竞价报名进行中且无人报名」的标的显示取消长期挂网入口 */
               const labels =
                 role === 'platform' || role === 'approval'
                   ? baseLabels
@@ -990,8 +981,8 @@ export function ProjectListPage() {
                       ? '已取消长期挂网：报名倒计时已终止，按流标处理，正在进入结果公告发布页'
                       : '已取消长期挂网：自动延期已终止，按废标处理，正在进入结果公告发布页',
                   );
-                  /* 列表操作沿用既有口径：新标签页进入该标的结果公告发布页（目标粒度） */
-                  openTab('/admin/result-notice?no=' + t.no + '&scope=target');
+                  /* 新标签页进入该标的结果公告发布页，仅显示当前标的（lock=target） */
+                  openTab('/admin/result-notice?no=' + t.no + '&scope=target&lock=target');
                   return;
                 }
                 /* 变更成交结果（2026-11-12 用户裁决）：新窗口打开，直达「确定开标结果」页并进入变更模式
@@ -1004,23 +995,20 @@ export function ProjectListPage() {
                 }
                 const url = OP_TARGETS[label];
                 if (!url) return;
-                /* 委托流转门控（REQ-75，2026-11-12 用户裁决）：委托项目开标结果未提交委托方确认时，
-                   执行方不能直接发布结果公告——引导回「确定开标结果」页提交；
-                   自主组织（orgType='self'）无委托环节，直接发布 */
-                if (
-                  url === '/admin/result-notice' &&
-                  batches.list()[t.g.pIdx]?.orgType !== 'self' &&
-                  !openResults.get(t.g.pIdx, t.tIdx)?.submittedToClient
-                ) {
-                  message.warning('委托项目开标结果需提交委托方确认后，方可发布结果公告');
-                  openTab('/admin/open-result?no=' + t.no + '&t=' + t.tIdx);
-                  return;
-                }
+                /* 2026-12-24 C-112：标的级「发布结果公告」由 stockOps 按标的级有效状态门控
+                   （仅完成开标结果确认＝「待发布结果」时出现），不再以委托方确认为前置 */
                 /* 发布结果公告（2026-11-12 用户裁决）：仅列表入口改为新标签页打开，
                    列表保留可继续浏览；开标结果确认页内的「结束确认，发布结果公告」仍当前页跳转 */
                 if (url === '/admin/result-notice') {
-                  /* 2026-12-21 C-106：标的级入口定位当前标的（目标粒度），项目级入口走项目列表 */
-                  openTab(url + '?no=' + t.no + '&t=' + t.tIdx + '&scope=target');
+                  /* 标的级入口仅显示当前标的的结果公告发布页（lock=target 隐藏粒度/标的切换选项卡）；
+                     项目级入口走项目列表 */
+                  openTab(url + '?no=' + t.no + '&t=' + t.tIdx + '&scope=target&lock=target');
+                  return;
+                }
+                /* 2026-12-24：标的列表的更正 / 延期 / 取消直达补遗页并预选对应类型，默认仅当前标的 */
+                if (url === '/admin/addendum') {
+                  const tp = label === '更正' ? 'fix' : label === '延期' ? 'late' : 'cancel';
+                  openTab(url + '?no=' + t.no + '&type=' + tp + '&from=target');
                   return;
                 }
                 /* 标的内页面一律带上被点击行的标的编号，保证进入后看到同一标的；
@@ -1036,7 +1024,7 @@ export function ProjectListPage() {
                     /* 公告可见性：仅状态修改，弹窗内切换，不跳转页面 */
                     if (label === '修改公告可见性') {
                       return (
-                        <a key={i} style={{ color: '#1677ff' }} onClick={() => openVisibility(t)}>
+                        <a key={i} style={{ color: '#1890ff' }} onClick={() => openVisibility(t)}>
                           {label}
                         </a>
                       );
@@ -1054,18 +1042,18 @@ export function ProjectListPage() {
                         </Popconfirm>
                       );
                     }
-                    /* 报价竞买方数：悬浮提示展示报价家数（老系统 QuoteCountTooltip 口径的演示简化） */
-                    if (label === '报价竞买方数') {
+                    /* 报价竞租方/竞买方数：悬浮提示展示报价家数（老系统 QuoteCountTooltip 口径的演示简化） */
+                    if (label === '报价竞租方/竞买方数') {
                       return (
-                        <Tooltip key={i} title={'已报价竞买方 ' + (r.quoteCount ?? 0) + ' 家'}>
-                          <a style={{ color: '#1677ff' }}>报价竞买方数</a>
+                        <Tooltip key={i} title={'已报价竞租方/竞买方 ' + (r.quoteCount ?? 0) + ' 家'}>
+                          <a style={{ color: '#1890ff' }}>报价竞租方/竞买方数</a>
                         </Tooltip>
                       );
                     }
-                    /* 添加受邀竞买方：弹窗内维护受邀名单（真实增删） */
-                    if (label === '添加受邀竞买方') {
+                    /* 添加受邀竞租方/竞买方：弹窗内维护受邀名单（真实增删） */
+                    if (label === '添加受邀竞租方/竞买方') {
                       return (
-                        <a key={i} style={{ color: '#1677ff' }} onClick={() => openInvite(t)}>
+                        <a key={i} style={{ color: '#1890ff' }} onClick={() => openInvite(t)}>
                           {label}
                         </a>
                       );
@@ -1080,14 +1068,14 @@ export function ProjectListPage() {
                             onClick: ({ key }) => window.open('#' + PRINT_ROUTES[key] + '?no=' + r.no, '_blank', 'noopener'),
                           }}
                         >
-                          <a style={{ color: '#1677ff' }}>打印</a>
+                          <a style={{ color: '#1890ff' }}>打印</a>
                         </Dropdown>
                       );
                     }
                     return (
                       <a
                         key={i}
-                        style={{ color: /废标|取消/.test(label) ? '#ff4d4f' : '#1677ff' }}
+                        style={{ color: /废标|取消/.test(label) ? '#ff4d4f' : '#1890ff' }}
                         onClick={() => nav(label)}
                       >
                         {label}
@@ -1106,67 +1094,6 @@ export function ProjectListPage() {
           },
         ]}
       />
-
-      {/* 取消项目弹窗（D-23②）：逐标的检查状态后整组置「作废」 */}
-      <Modal
-        title="取消项目"
-        open={!!cancelRow}
-        onCancel={() => setCancelRow(null)}
-        onOk={confirmCancel}
-        okText="确认取消"
-        okButtonProps={{ danger: true }}
-        cancelText="返回"
-        width={720}
-        destroyOnClose
-      >
-        <div style={{ fontSize: 13, marginBottom: 12 }}>
-          <b>{cancelRow ? projName(cancelRow) : ''}</b>
-          <span style={{ color: 'rgba(0,0,0,.45)', marginLeft: 8 }}>
-            共 {(cancelRow ? groupTargets[cancelRow.pIdx] : []).length || 0} 个标的
-          </span>
-        </div>
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 12 }}
-          message="取消前逐标的检查状态：确认后项目整体置为「作废」、各标的同步终止流转，发布项目级取消公告与各标的取消公告，退还预支付费用并写入流转记录；可随时重新发布。"
-        />
-        <Table
-          size="small"
-          pagination={false}
-          rowKey="no"
-          dataSource={cancelRow ? groupTargets[cancelRow.pIdx] || [] : []}
-          columns={[
-            { title: '标的编号', dataIndex: 'no', width: 170 },
-            { title: '标的名称', dataIndex: 'name' },
-            {
-              title: '结果状态',
-              width: 220,
-              render: (_, t: TargetRow) => {
-                const c = resultCardStates(t.g.pIdx).find((x) => x.v.idx === t.tIdx);
-                const label = c ? resultKindLabel(c.st) : '—';
-                return (
-                  <Tag color={label === '成交' ? 'success' : /废标|流标/.test(label) ? 'error' : 'default'}>
-                    {label}
-                  </Tag>
-                );
-              },
-            },
-          ]}
-        />
-        <div style={{ marginTop: 12 }}>
-          <div style={{ fontSize: 13, marginBottom: 8 }}>
-            <span style={{ color: '#ff4d4f', marginRight: 2 }}>*</span>
-            取消原因
-          </div>
-          <Input.TextArea
-            rows={3}
-            value={cancelReason}
-            placeholder="请填写取消原因（必填，将写入取消公告）"
-            onChange={(e) => setCancelReason(e.target.value)}
-          />
-        </div>
-      </Modal>
 
       {/* 重新发布弹窗（D-23③）：成交标的排除，未成交标的进入发布流程 */}
       <Modal
@@ -1243,7 +1170,7 @@ export function ProjectListPage() {
           <b>{pPrintRow ? projName(pPrintRow) : ''}</b>
         </div>
         <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 8 }}>
-          项目相关的可下载文件类别如下，勾选需要下载的文件后一并打包下载（原型模拟打包；后端实现期为生成 PDF 文件）。
+          项目相关的可下载文件类别如下，勾选需要下载的文件后一并打包下载。
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {pPrintRow &&
@@ -1294,9 +1221,9 @@ export function ProjectListPage() {
         </div>
       </Modal>
 
-      {/* 添加受邀竞买方弹窗（老系统为独立页面 ADD_INVITE，v3 未移植；按「真弹框」口径承接，名单真实增删） */}
+      {/* 添加受邀竞租方/竞买方弹窗（老系统为独立页面 ADD_INVITE，v3 未移植；按「真弹框」口径承接，名单真实增删） */}
       <Modal
-        title="添加受邀竞买方"
+        title="添加受邀竞租方/竞买方"
         open={!!inviteRow}
         onCancel={() => setInviteRow(null)}
         footer={null}
@@ -1308,7 +1235,7 @@ export function ProjectListPage() {
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
           <Input
             style={{ flex: 1 }}
-            placeholder="请输入竞买方名称"
+            placeholder="请输入竞租方/竞买方名称"
             value={inviteName}
             onChange={(e) => setInviteName(e.target.value)}
             onPressEnter={addInvitee}
@@ -1319,7 +1246,7 @@ export function ProjectListPage() {
         </div>
         {(invitees[inviteRow?.no || ''] || []).length === 0 ? (
           <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', padding: '16px 0', textAlign: 'center' }}>
-            暂无受邀竞买方，请在上方输入名称后添加
+            暂无受邀竞租方/竞买方，请在上方输入名称后添加
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

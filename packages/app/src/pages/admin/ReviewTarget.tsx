@@ -3,17 +3,17 @@
    入口：标的列表「评审」/ 标的详情「进入评审」，携带 ?no=<标的编号>&t=<标的下标>
    （2026-11-11 用户裁决：取消评审室工作台，入口直达本页）
    - 逐报价录入一组评审结论（C-79）：通过 / 不通过 + 不通过原因必填
-   - 综合评分模式另录综合得分（评审小组成员名单已迁至结果公告发布页「评审材料」区，D-25）
+   - 综合评审模式另录综合得分（评审小组成员名单已迁至结果公告发布页「评审材料」区，D-25）
    - 澄清：发起澄清 / 查看响应（2026-11-12 用户裁决：查看响应改抽屉，多轮响应按时间线分区块；
-     每竞买人每标的最多 3 轮，超时未响应按原响应文件继续评审，不阻塞流程）
+     每竞租方/竞买方每标的最多 3 轮，超时未响应按原响应文件继续评审，不阻塞流程）
    - 底部：打印评审结果 / 结束评审，进入开标结果确认（结论随评审抽屉实时保存）
-   - 批量下载资格文件：模拟打包全部竞买方上传的文件（2026-11-23 新增）——
-     压缩包按「竞买方名称 / 文件类型」两级分组，资质附件以资质名称命名、响应文件保留竞买方自命名
+   - 批量下载资格文件：模拟打包全部竞租方/竞买方上传的文件（2026-11-23 新增）——
+     压缩包按「竞租方/竞买方名称 / 文件类型」两级分组，资质附件以资质名称命名、响应文件保留竞租方/竞买方自命名
    - 一键通过（不启用评分模式显示）：弹框确认后一次性通过全部「待评审」报价
-   - 导入评分文件（综合评分模式显示）：弹框提供评分模板下载 + 评分文件上传，
-     确认导入后按竞买方名称匹配写入综合得分（不改「是否通过」结论）
-   - 批量下载竞买方评审结果：全部竞买方评审完成后方可下载，模拟打包，压缩包内
-     按「{竞买方名称}-评审结果」每个竞买方一个文件
+   - 导入评分文件（综合评审模式显示）：弹框提供评分模板下载 + 评分文件上传，
+     确认导入后按竞租方/竞买方名称匹配写入综合得分（不改「是否通过」结论）
+   - 批量下载竞租方/竞买方评审结果：全部竞租方/竞买方评审完成后方可下载，模拟打包，压缩包内
+     按「{竞租方/竞买方名称}-评审结果」每个竞租方/竞买方一个文件
    - 打印按钮文案＝「打印标的评审结果」（2026-11-23 用户裁决）
    ========================================================= */
 
@@ -100,12 +100,13 @@ export function ReviewTargetPage() {
   const views = row?.targetCount ? allViews.slice(0, row.targetCount) : allViews;
   const tIdx = Math.min(Math.max(Number(sp.get('t') || 0), 0), views.length - 1);
   const view = views[tIdx];
+  const PT = view.terms.party;
   const scoring = view.evalLocked;
 
   /* 评审结论：读总线 reviews，整体改完写回 */
   const review: TargetReview = reviews.get(pIdx, view.idx);
   /* 评审锁定（2026-11-12 用户裁决）：标的已落库开标结果（openResults.saved）后评审结论不可变更——
-     变更成交结果流程只改成交竞买方 / 废标·流标，不动评审结果 */
+     变更成交结果流程只改成交方 / 废标·流标，不动评审结果 */
   const locked = openResults.saved(pIdx, view.idx);
   const save = (r: TargetReview) => reviews.save(pIdx, view.idx, r);
   const patchBid = (id: string, patch: Partial<ReviewBid>) =>
@@ -223,7 +224,7 @@ export function ReviewTargetPage() {
     message.success('一键通过已提交，共 ' + pendingRows.length + ' 条报价评审结论置为「通过」');
   };
 
-  /* 导入评分文件（综合评分模式）：原型不解析真实文件，确认导入按竞买方名称匹配写入演示得分 */
+  /* 导入评分文件（综合评审模式）：原型不解析真实文件，确认导入按竞租方/竞买方名称匹配写入演示得分 */
   const [importOpen, setImportOpen] = useState(false);
   const [importFile, setImportFile] = useState('');
 
@@ -241,16 +242,16 @@ export function ReviewTargetPage() {
     });
     setImportOpen(false);
     setImportFile('');
-    message.success('评分文件已导入：' + scored.length + ' 条竞买方综合得分已写入（未匹配 0 条）');
+    message.success('评分文件已导入：' + scored.length + ` 条${PT}综合得分已写入（未匹配 0 条）`);
   };
 
   /* 评分模板（2026-11-23 用户裁决）：SpreadsheetML（Excel 2003 XML）生成 .xls——
-     预设列宽（竞买方名称 220 / 评审结果 90 / 综合得分 80 / 不通过原因 260 pt），
-     「评审结果」列 DataValidation 下拉单选（通过 / 不通过）；竞买方名称预填 */
+     预设列宽（{PT}名称 220 / 评审结果 90 / 综合得分 80 / 不通过原因 260 pt），
+     「评审结果」列 DataValidation 下拉单选（通过 / 不通过）；{PT}名称预填 */
   const downloadScoreTemplate = () => {
     const esc = (s: string) =>
       s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    const head = ['竞买方名称', '评审结果', '综合得分', '不通过原因'];
+    const head = [`${PT}名称`, '评审结果', '综合得分', '不通过原因'];
     const widths = [220, 90, 80, 260];
     const xml =
       '<?xml version="1.0" encoding="UTF-8"?>\n' +
@@ -288,12 +289,12 @@ export function ReviewTargetPage() {
 
   /* 批量下载资格文件 / 评审结果：模拟打包（原型不真实生成 zip），toast 反馈打包结果 */
   const doDownloadQualFiles = () => {
-    const closeLoading = message.loading('正在打包 ' + review.rows.length + ' 家竞买方上传的资格文件…', 0);
+    const closeLoading = message.loading('正在打包 ' + review.rows.length + ` 家${PT}上传的资格文件…`, 0);
     setTimeout(() => {
       closeLoading();
       message.success(
-        '已下载「' + view.code + '-资格文件.zip」（' + review.rows.length + ' 家竞买方，' +
-        '压缩包内按「竞买方名称 / 文件类型」分组，资质附件以资质名称命名，响应文件保留竞买方自命名）',
+        '已下载「' + view.code + '-资格文件.zip」（' + review.rows.length + ` 家${PT}，` +
+        `压缩包内按「${PT}名称 / 文件类型」分组，资质附件以资质名称命名，响应文件保留${PT}自命名）`,
       );
     }, 900);
   };
@@ -304,14 +305,14 @@ export function ReviewTargetPage() {
       return;
     }
     if (stats.pending > 0) {
-      message.warning('当前标的还有 ' + stats.pending + ' 家竞买方未完成评审，全部评审完成后方可下载竞买方评审结果');
+      message.warning('当前标的还有 ' + stats.pending + ` 家${PT}未完成评审，全部评审完成后方可下载${PT}评审结果`);
       return;
     }
-    const closeLoading = message.loading('正在打包 ' + review.rows.length + ' 份竞买方评审结果…', 0);
+    const closeLoading = message.loading('正在打包 ' + review.rows.length + ` 份${PT}评审结果…`, 0);
     setTimeout(() => {
       closeLoading();
       message.success(
-        '已下载「' + view.code + '-评审结果.zip」（' + review.rows.length + ' 个文件，按「{竞买方名称}-评审结果」命名）',
+        '已下载「' + view.code + '-评审结果.zip」（' + review.rows.length + ` 个文件，按「{${PT}名称}-评审结果」命名）`,
       );
     }, 900);
   };
@@ -326,7 +327,7 @@ export function ReviewTargetPage() {
       </div>
 
       {/* 步骤条：本页处于「评审」环节 */}
-      <FlowSteps bidMode={view.bidMode} evalOn={view.evalOn} current="评审" />
+      <FlowSteps bidMode={view.bidMode} evalOn={view.evalOn} flowMode={view.flowMode} current="评审" />
 
       {/* 标的信息条 */}
       <div
@@ -344,7 +345,7 @@ export function ReviewTargetPage() {
         type="error"
         showIcon
         style={{ marginBottom: 12 }}
-        message="报价评审通过是入围拟成交竞买方的前提条件，若本标的通过评审的竞买方数量不满足成交条件，在开标结果确认环节会默认流标。"
+        message={`报价评审通过是入围拟成交方的前提条件，若本标的通过评审的${PT}数量不满足成交条件，在开标结果确认环节会默认流标。`}
       />
 
       {/* 评审锁定（2026-11-12 用户裁决）：已落库开标结果的标的评审结论不可变更 */}
@@ -353,17 +354,17 @@ export function ReviewTargetPage() {
           type="info"
           showIcon
           style={{ marginBottom: 12 }}
-          message="该标的开标结果已确认，评审结果已锁定不可变更（变更成交结果流程只调整成交竞买方 / 废标·流标）。"
+          message="该标的开标结果已确认，评审结果已锁定不可变更（变更成交结果流程只调整成交方 / 废标·流标）。"
         />
       )}
 
-      {/* 保证金管理提示（对齐老系统 PackageEvaluate：启用投标保证金管理时展示警告条 +
+      {/* 保证金管理提示（对齐老系统 PackageEvaluate：启用竞租保证金/竞买保证金管理时展示警告条 +
           「查看或导出保证金缴纳情况」按钮，按钮在提示条下方，页内抽屉打开） */}
       <Alert
         type="warning"
         showIcon
         style={{ marginBottom: 12 }}
-        message="本项目已启用投标保证金管理，您可以点击下方按钮查看或导出保证金缴纳情况"
+        message={`本标的已启用${view.terms.deposit}管理，您可以点击下方按钮查看或导出保证金缴纳情况`}
       />
       <div style={{ marginBottom: 16 }}>
         <Button onClick={() => setGuaranteeOpen(true)}>查看或导出保证金缴纳情况</Button>
@@ -421,7 +422,7 @@ export function ReviewTargetPage() {
           columns={[
             { title: '序号', key: 'seq', width: 50, render: (_: unknown, __: ReviewBid, i: number) => i + 1 },
             {
-              title: '竞买方名称',
+              title: `${PT}名称`,
               dataIndex: 'buyer',
               render: (_: unknown, b: ReviewBid) => (
                 <span>
@@ -431,7 +432,7 @@ export function ReviewTargetPage() {
             },
             { title: '联系方式', dataIndex: 'contact', width: 180 },
             {
-              title: '保证金缴纳方式',
+              title: view.terms.deposit + '缴纳方式',
               dataIndex: 'depositWay',
               width: 130,
               render: (w: string) => <Tag color={w === '电子保函' ? 'success' : 'orange'}>{w}</Tag>,
@@ -477,20 +478,20 @@ export function ReviewTargetPage() {
               width: 170,
               render: (_: unknown, b: ReviewBid) => (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <a style={{ color: '#1677ff' }} onClick={() => openDrawer(b)}>
+                  <a style={{ color: '#1890ff' }} onClick={() => openDrawer(b)}>
                     {b.pass === null ? '评审' : '重新评审'}
                   </a>
                   {b.clarify === 'responded' && (
-                    <a style={{ color: '#1677ff' }} onClick={() => setRespBid(b)}>
+                    <a style={{ color: '#1890ff' }} onClick={() => setRespBid(b)}>
                       查看响应
                     </a>
                   )}
                   <a
                     style={{
-                      color: b.clarifyRounds >= 3 ? 'rgba(0,0,0,.25)' : '#1677ff',
+                      color: b.clarifyRounds >= 3 ? 'rgba(0,0,0,.25)' : '#1890ff',
                       cursor: b.clarifyRounds >= 3 ? 'not-allowed' : 'pointer',
                     }}
-                    title={b.clarifyRounds >= 3 ? '该竞买人已用完澄清轮次' : undefined}
+                    title={b.clarifyRounds >= 3 ? `该${PT}已用完澄清轮次` : undefined}
                     onClick={() => b.clarifyRounds < 3 && openClarify(b)}
                   >
                     发起澄清
@@ -521,7 +522,7 @@ export function ReviewTargetPage() {
           pagination={false}
           dataSource={clarifyRows}
           columns={[
-            { title: '竞买人', dataIndex: 'buyer' },
+            { title: `${PT}`, dataIndex: 'buyer' },
             { title: '澄清原因', dataIndex: 'clarifyReason' },
             { title: '发起时间', dataIndex: 'clarifyStart', width: 170 },
             { title: '截止时间', dataIndex: 'clarifyEnd', width: 170 },
@@ -537,7 +538,7 @@ export function ReviewTargetPage() {
               width: 110,
               render: (_: unknown, b: ReviewBid) =>
                 b.clarify === 'responded' ? (
-                  <a style={{ color: '#1677ff' }} onClick={() => setRespBid(b)}>
+                  <a style={{ color: '#1890ff' }} onClick={() => setRespBid(b)}>
                     查看响应
                   </a>
                 ) : (
@@ -563,7 +564,7 @@ export function ReviewTargetPage() {
 
       {/* 底部操作（2026-11-11 用户裁决：打印评审结果 + 结束评审，进入开标结果确认） */}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-        <Button size="large" onClick={doDownloadResults}>批量下载竞买方评审结果</Button>
+        <Button size="large" onClick={doDownloadResults}>批量下载{PT}评审结果</Button>
         <Button size="large" onClick={() => openTab('/admin/print-evaluate?no=' + no + '&t=' + view.idx)}>打印标的评审结果</Button>
         <Button
           type="primary"
@@ -610,13 +611,13 @@ export function ReviewTargetPage() {
               </div>
             </div>
             <div style={{ background: '#f5f6f8', borderRadius: 6, padding: '12px 16px', marginBottom: 12 }}>
-              <div style={{ fontSize: 13, fontWeight: 500, marginBottom: 8 }}>投标保证金</div>
+              <div style={{ fontSize: 13, fontWeight: 500, marginBottom: 8 }}>{view.terms.deposit}</div>
               <Alert
                 type="success"
                 message={
                   <span>
-                    该供应商已完成本项目投标保函的在线开具。
-                    <a style={{ marginLeft: 8 }} onClick={() => setPreviewName('投标保函-电子版.pdf')}>
+                    {PT}已完成本标的保函的在线开具。
+                    <a style={{ marginLeft: 8 }} onClick={() => setPreviewName('保函-电子版.pdf')}>
                       查看保函
                     </a>
                   </span>
@@ -624,7 +625,7 @@ export function ReviewTargetPage() {
               />
             </div>
             <div style={{ background: '#f5f6f8', borderRadius: 6, padding: '12px 16px', marginBottom: 12 }}>
-              <div style={{ fontSize: 13, fontWeight: 500, marginBottom: 8 }}>资质附件（竞买方要求附件）</div>
+              <div style={{ fontSize: 13, fontWeight: 500, marginBottom: 8 }}>资质附件（{PT}要求附件）</div>
               {[
                 ['营业执照.pdf', '680 KB'],
                 ['租赁业绩证明.pdf', '920 KB'],
@@ -693,7 +694,7 @@ export function ReviewTargetPage() {
         cancelText="取消"
       >
         <div style={{ marginBottom: 12 }}>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>竞买人名称</div>
+          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>{PT}名称</div>
           <Input value={clBid?.buyer} readOnly style={{ background: '#f5f5f5' }} />
         </div>
         <div style={{ marginBottom: 12 }}>
@@ -713,7 +714,7 @@ export function ReviewTargetPage() {
           </div>
           <Input value={clDeadline} readOnly />
           <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 6 }}>
-            最小值＝当前时间 + 2 小时；系统将向竞买人发送短信通知，竞买人可在线提交澄清响应。
+            最小值＝当前时间 + 2 小时；系统将向{PT}发送短信通知，{PT}可在线提交澄清响应。
           </div>
         </div>
       </Modal>
@@ -736,12 +737,12 @@ export function ReviewTargetPage() {
           <>
             <div style={{ display: 'flex', gap: 40, fontSize: 13, marginBottom: 18 }}>
               <span>
-                <span style={{ color: 'rgba(0,0,0,.45)' }}>竞买人：</span>
+                <span style={{ color: 'rgba(0,0,0,.45)' }}>{PT}：</span>
                 {respBid.buyer}
               </span>
               <span>
                 <span style={{ color: 'rgba(0,0,0,.45)' }}>澄清轮次：</span>
-                共 {respBid.clarifyRounds} 轮（每标的每竞买人最多 3 轮）
+                共 {respBid.clarifyRounds} 轮（每标的每{PT}最多 3 轮）
               </span>
             </div>
             <Timeline>
@@ -796,7 +797,7 @@ export function ReviewTargetPage() {
                         message={
                           r.status === 'timeout'
                             ? '截止时间前未收到响应，系统已标记「超时未响应」，按原响应文件继续评审。'
-                            : '等待竞买人在截止时间前提交澄清响应，超时未响应将自动标记并按原响应文件继续评审。'
+                            : `等待${PT}在截止时间前提交澄清响应，超时未响应将自动标记并按原响应文件继续评审。`
                         }
                       />
                     )}
@@ -831,7 +832,7 @@ export function ReviewTargetPage() {
         cancelText="取消"
       >
         <div style={{ lineHeight: '22px' }}>
-          本标的当前有 <b>{stats.fail}</b> 个报价未通过评审，未通过评审的竞买方将无法入围拟成交竞买方，请确认操作！
+          本标的当前有 <b>{stats.fail}</b> 个报价未通过评审，未通过评审的{PT}将无法入围拟成交方，请确认操作！
         </div>
       </Modal>
 
@@ -852,7 +853,7 @@ export function ReviewTargetPage() {
         </div>
       </Modal>
 
-      {/* 导入评分文件（综合评分模式）：评分模板下载 + 评分文件上传 */}
+      {/* 导入评分文件（综合评审模式）：评分模板下载 + 评分文件上传 */}
       <Modal
         open={importOpen}
         title="导入评分文件"
@@ -874,7 +875,7 @@ export function ReviewTargetPage() {
             </a>
           </div>
           <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 6 }}>
-            模板列：竞买方名称（已预填，列宽适配机构全称）· 评审结果（下拉单选「通过 / 不通过」）· 综合得分 · 不通过原因（列宽适配长文本）
+            模板列：{PT}名称（已预填，列宽适配机构全称）· 评审结果（下拉单选「通过 / 不通过」）· 综合得分 · 不通过原因（列宽适配长文本）
           </div>
         </div>
         <div style={{ marginBottom: 12 }}>
@@ -899,7 +900,7 @@ export function ReviewTargetPage() {
           )}
         </div>
         <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>
-          支持扩展名：.xlsx / .xls / .csv；导入后按竞买方名称匹配写入综合得分，「是否通过」结论不随导入变化，仍由评审小组逐条确认。
+          支持扩展名：.xlsx / .xls / .csv；导入后按{PT}名称匹配写入综合得分，「是否通过」结论不随导入变化，仍由评审小组逐条确认。
         </div>
       </Modal>
 
@@ -909,8 +910,8 @@ export function ReviewTargetPage() {
         <Descriptions size="small" column={1} colon>
           <Descriptions.Item label="标的编号">{view.code}</Descriptions.Item>
           <Descriptions.Item label="标的信息">{view.name}</Descriptions.Item>
-          <Descriptions.Item label="竞价起始价">{money(view.price)}</Descriptions.Item>
-          <Descriptions.Item label="电子保函数 / 转账数 / 总报价竞买方数">
+          <Descriptions.Item label="底价">{money(view.price)}</Descriptions.Item>
+          <Descriptions.Item label={`电子保函数 / 转账数 / 总报价${PT}数`}>
             {depGuarantee} / {depTransfer} / {review.rows.length}
           </Descriptions.Item>
         </Descriptions>
@@ -939,7 +940,7 @@ export function ReviewTargetPage() {
               render: (_: unknown, b: ReviewBid) => (
                 <a
                   onClick={() =>
-                    setPreviewName(b.depositWay === '电子保函' ? '投标保函-电子版.pdf' : '保证金转账凭证.jpg')
+                    setPreviewName(b.depositWay === '电子保函' ? '保函-电子版.pdf' : '保证金转账凭证.jpg')
                   }
                 >
                   查看

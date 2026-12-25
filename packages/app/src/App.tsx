@@ -37,12 +37,12 @@ const NavItem = styled.a<{ $active?: boolean }>`
   font-size: 14px;
   cursor: pointer;
   transition: background 0.2s ease, color 0.2s ease;
-  color: ${(p) => (p.$active ? '#1677ff' : 'rgba(0, 0, 0, 0.78)')};
-  background: ${(p) => (p.$active ? '#e6f4ff' : 'transparent')};
+  color: ${(p) => (p.$active ? '#1890ff' : 'rgba(0, 0, 0, 0.78)')};
+  background: ${(p) => (p.$active ? '#e6f7ff' : 'transparent')};
   font-weight: ${(p) => (p.$active ? 500 : 400)};
   &:hover {
-    background: ${(p) => (p.$active ? '#e6f4ff' : '#f5f6f8')};
-    color: ${(p) => (p.$active ? '#1677ff' : 'rgba(0, 0, 0, 0.78)')};
+    background: ${(p) => (p.$active ? '#e6f7ff' : '#f5f6f8')};
+    color: ${(p) => (p.$active ? '#1890ff' : 'rgba(0, 0, 0, 0.78)')};
   }
 `;
 
@@ -81,7 +81,7 @@ function AdminShell() {
               width: 26,
               height: 26,
               borderRadius: 6,
-              background: '#1677ff',
+              background: '#1890ff',
               alignItems: 'center',
               justifyContent: 'center',
               marginRight: 8,
@@ -95,8 +95,14 @@ function AdminShell() {
         <div style={{ color: 'rgba(255,255,255,.65)', flex: 1 }}>
           我的工作台 /{' '}
           {location.pathname === '/admin/project-list' && role === '平台方'
-            ? '租售项目查询'
-            : pageTitle(location.pathname)}
+            ? '租售标的查询'
+            : location.pathname === '/admin/addendum' || location.pathname === '/admin/addendum-notice-preview'
+              ? (new URLSearchParams(location.search).get('type') === 'cancel'
+                ? '取消'
+                : new URLSearchParams(location.search).get('type') === 'late'
+                  ? '延期'
+                  : '更正') + (location.pathname === '/admin/addendum-notice-preview' ? '公告预览（只读）' : '')
+              : pageTitle(location.pathname)}
         </div>
         <Space size={16}>
           <a
@@ -118,7 +124,7 @@ function AdminShell() {
             }}
           >
             <Space style={{ color: '#fff', cursor: 'pointer' }}>
-              <Avatar size="small" style={{ background: '#1677ff' }}>
+              <Avatar size="small" style={{ background: '#1890ff' }}>
                 张
               </Avatar>
               <span>张*敏（{role}）</span>

@@ -36,13 +36,13 @@ const TIMELINE: { t: string; tag: string; color: string; time: string; who: stri
   { t: '扣费', tag: '成功', color: OK, time: '2026-10-08 16:40:11', who: '操作人：系统', desc: '按新成交金额重新计算服务费并扣费。' },
   { t: '重试', tag: '成功', color: OK, time: '2026-10-08 16:38:02', who: '操作人：张*敏', desc: '发起入账重试，本次成功。' },
   { t: '预支付', tag: '成功', color: OK, time: '2026-09-28 14:22:07', who: '操作人：重庆江北商业运营有限公司', desc: '报价阶段预支付服务费 ¥ 12,000.00。' },
-  { t: '创建', tag: '成功', color: '#1677ff', time: '2026-09-20 09:00:00', who: '操作人：系统', desc: '结果公告发布后自动生成结算记录（REQ-93）。' },
+  { t: '创建', tag: '成功', color: '#1890ff', time: '2026-09-20 09:00:00', who: '操作人：系统', desc: '结果公告发布后自动生成结算记录（REQ-93）。' },
 ];
 
 const REFUND_ROWS = [
   { type: '结果变更', amount: '¥ 12,000.00', status: '退款失败', color: ERR, note: '通道返回：原账户已销户', time: '2026-10-08 17:15:33', canRetry: true },
   { type: '撤回报价', amount: '¥ 1,500.00', status: '已退款', color: OK, note: '', time: '2026-09-30 10:08:41', canRetry: false },
-  { type: '项目取消', amount: '¥ 0.00', status: '无需退费', color: MUTE, note: '', time: '—', canRetry: false },
+  { type: '标的取消', amount: '¥ 0.00', status: '无需退费', color: MUTE, note: '', time: '—', canRetry: false },
 ];
 
 export function SettlementDetailPage() {
@@ -106,11 +106,11 @@ export function SettlementDetailPage() {
           </Descriptions.Item>
           <Descriptions.Item label="标的编号">{no}</Descriptions.Item>
           <Descriptions.Item label="流转方式">资产租赁</Descriptions.Item>
-          <Descriptions.Item label="竞价模式">在线公开竞价</Descriptions.Item>
+          <Descriptions.Item label="竞价模式">在线竞价</Descriptions.Item>
           <Descriptions.Item label="发布单位">重庆江北商业运营有限公司</Descriptions.Item>
           <Descriptions.Item label="公告名称">
             <a onClick={() => openTab('/portal/notice-detail')}>
-              观音桥商圈商铺租赁租售公告（新窗口）
+              观音桥商圈商铺租赁招租公告（新窗口）
             </a>
           </Descriptions.Item>
         </Descriptions>
@@ -132,7 +132,7 @@ export function SettlementDetailPage() {
             <div>
               身份：<Tag>机构</Tag>
             </div>
-            <div style={{ color: MUTE }}>说明：个人成交方显示姓名、不显示所属公司（REQ-79A）</div>
+            <div style={{ color: MUTE }}>说明：个人成交方显示姓名、不显示所属公司</div>
           </div>
         </Section>
       </div>
@@ -163,14 +163,14 @@ export function SettlementDetailPage() {
         extra={<a onClick={() => openTab('/admin/guarantee-detail?no=' + encodeURIComponent(no))}>前往保证金信息页</a>}
       >
         <Descriptions size="small" column={3} colon>
-          <Descriptions.Item label="保证金金额">¥ 48,000.00</Descriptions.Item>
+          <Descriptions.Item label="竞租保证金 / 竞买保证金金额">¥ 48,000.00</Descriptions.Item>
           <Descriptions.Item label="保证金方式">电子保函</Descriptions.Item>
           <Descriptions.Item label="核验状态">
             <St color={OK}>已核验通过</St>
           </Descriptions.Item>
         </Descriptions>
         <div style={{ fontSize: 12, color: MUTE, marginTop: 12 }}>
-          保证金归属由项目配置决定；结果变更不影响保证金缴纳状态。
+          保证金归属由标的配置决定；结果变更不影响保证金缴纳状态。
         </div>
       </Section>
 
@@ -221,7 +221,7 @@ export function SettlementDetailPage() {
             <div key={i} style={{ borderLeft: '2px solid ' + (it.color === ERR ? '#ffccc7' : '#f0f0f0'), paddingLeft: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ fontSize: 14, fontWeight: 500 }}>{it.t}</span>
-                <Tag color={it.color === ERR ? 'error' : it.color === '#1677ff' ? 'processing' : 'success'}>{it.tag}</Tag>
+                <Tag color={it.color === ERR ? 'error' : it.color === '#1890ff' ? 'processing' : 'success'}>{it.tag}</Tag>
                 <span style={{ fontSize: 12, color: MUTE }}>{it.time}</span>
                 <span style={{ fontSize: 12, color: MUTE }}>{it.who}</span>
               </div>

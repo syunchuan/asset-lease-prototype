@@ -14,6 +14,7 @@ import type { TargetView } from '../../domain';
 import { openTab } from '../../nav';
 import { Chips, Crumb, Empty, SelectedBar } from './ui';
 import { TargetCard } from './TargetCard';
+import { DateField } from '../admin/datetime-fields';
 
 const PAGE_SIZE = 12;
 const CATEGORIES = ['住宅/公寓', '商铺/写字楼', '厂房/仓库', '车辆/运输工具', '机器/设备', '电子/办公设备', '家具/家电', '库存/物资', '无形资产', '其他资产'];
@@ -84,7 +85,7 @@ export function TargetsPage() {
     (sp.get(g) || '').split(',').filter(Boolean).forEach((v) => {
       const label =
         g === 'transferMode' ? (v === 'lease' ? '资产租赁' : '资产处置')
-        : g === 'bidMode' ? (v === 'auction' ? '在线公开竞价' : '一次性报价')
+        : g === 'bidMode' ? (v === 'auction' ? '在线竞价' : '一次报价（价高者得 / 综合评审）')
         : g === 'state' ? STATE_TEXT[v]
         : g === 'date' ? DATE_LABEL[v] || v
         : v;
@@ -135,7 +136,7 @@ export function TargetsPage() {
         </div>
         {row('流转方式', 'transferMode', [{ label: '全部', value: '' }, { label: '资产租赁', value: 'lease' }, { label: '资产处置', value: 'dispose' }])}
         {row('标的分类', 'category', [{ label: '全部', value: '' }].concat(CATEGORIES.map((c) => ({ label: c, value: c }))), true, true)}
-        {row('竞价模式', 'bidMode', [{ label: '全部', value: '' }, { label: '在线公开竞价', value: 'auction' }, { label: '一次性报价', value: 'one-time' }])}
+        {row('竞价模式', 'bidMode', [{ label: '全部', value: '' }, { label: '在线竞价', value: 'auction' }, { label: '一次报价（价高者得 / 综合评审）', value: 'one-time' }])}
         {row('所在地', 'area', [{ label: '全部', value: '' }].concat(cities.map((c) => ({ label: c, value: c }))))}
         {row('展示状态', 'state', [{ label: '全部', value: '' }, { label: '即将开始', value: 'wait' }, { label: '正在进行', value: 'process' }, { label: '报价/报名截止', value: 'closed' }, { label: '已结束', value: 'ended' }])}
         <div style={{ display: 'flex', gap: 16, padding: '6px 0' }}>
@@ -148,9 +149,10 @@ export function TargetsPage() {
             />
             {sp.get('date') === 'custom' && (
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Input type="date" style={{ width: 150 }} value={sp.get('dateFrom') || ''} onChange={(e) => setParam('dateFrom', e.target.value)} />
+                {/* 2026-12-25 用户裁决：日期选择改用 antd DatePicker，开始日期不晚于结束日期（日历面板禁选） */}
+                <DateField style={{ width: 150 }} value={sp.get('dateFrom') || ''} notAfter={sp.get('dateTo') || undefined} onChange={(v) => setParam('dateFrom', v)} />
                 至
-                <Input type="date" style={{ width: 150 }} value={sp.get('dateTo') || ''} onChange={(e) => setParam('dateTo', e.target.value)} />
+                <DateField style={{ width: 150 }} value={sp.get('dateTo') || ''} notBefore={sp.get('dateFrom') || undefined} onChange={(v) => setParam('dateTo', v)} />
               </span>
             )}
           </div>
@@ -212,8 +214,8 @@ function PageBtn({ children, active, disabled, onClick }: { children: React.Reac
       onClick={disabled ? undefined : onClick}
       style={{
         padding: '3px 10px', borderRadius: 4, userSelect: 'none',
-        border: '1px solid ' + (active ? '#1677ff' : '#d9d9d9'),
-        color: active ? '#1677ff' : disabled ? 'rgba(0,0,0,.25)' : undefined,
+        border: '1px solid ' + (active ? '#1890ff' : '#d9d9d9'),
+        color: active ? '#1890ff' : disabled ? 'rgba(0,0,0,.25)' : undefined,
         cursor: disabled ? 'not-allowed' : 'pointer',
       }}
     >

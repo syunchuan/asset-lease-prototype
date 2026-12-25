@@ -5,10 +5,10 @@
    已移植：门户首页 / 全部标的 / 标的详情 / 公告详情（D-6：公告信息页已删除，入口在标的详情）/ 竞拍大厅（iframe 外框）/
            操作手册 / 栏目页 / 静态说明页 / 通用结果页 /
            项目列表 / 项目详情 / 组织形式选择 / 填写信息 / 预览发布 / 补遗 /
-           执行证明报告 / 资格预审 / 变更成交结果 / 标的评审页 /
+           执行证明报告 / 资格审核 / 变更成交结果 / 标的评审页 /
            开标结果确认 / 结果公告发布 / 报价大屏 /
            可参与标的 / 已参与标的 / 网上报名须知 / 报价须知 / 竞拍须知 / 网上报名-报价 /
-           结算记录 / 结算详情 / 保证金信息 / 打印三页 / 中标通知书管理（C-90）
+           结算记录 / 结算详情 / 保证金信息 / 打印三页 / 成交通知书管理（C-90）
    ========================================================= */
 
 import React from 'react';
@@ -24,6 +24,7 @@ import { StaticPagePage } from './portal/StaticPage';
 import { ResultPage } from './portal/Result';
 import { FillInformationPage } from './admin/FillInformation';
 import { AddendumPage } from './admin/Addendum';
+import { AddendumNoticePreviewPage } from './admin/AddendumNoticePreview';
 import { PreviewPublishPage } from './admin/PreviewPublish';
 import { NoticePreviewPage } from './admin/NoticePreview';
 import { ProjectListPage } from './admin/ProjectList';
@@ -87,6 +88,7 @@ export const adminRoutes: RouteEntry[] = [
   { path: 'preview-publish', element: <PreviewPublishPage /> },
   { path: 'notice-preview', element: <NoticePreviewPage /> },
   { path: 'addendum', element: <AddendumPage /> },
+  { path: 'addendum-notice-preview', element: <AddendumNoticePreviewPage /> },
   /* 不移植（2026-11-09 用户裁决）：资产模块后续直接对接其他服务的资产管理 */
   pending('/admin/asset-list', '我的资产（沿用其他服务资产管理）'),
   pending('/admin/asset-detail', '资产详情（沿用其他服务资产管理）'),

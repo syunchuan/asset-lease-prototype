@@ -190,7 +190,7 @@ function AwardSignForm({ row, nav }: { row: AwardRow; nav: ReturnType<typeof use
       return;
     }
     awards.patch(row.gIdx, row.tIdx, { state: 'issued', issuedAt: nowStamp() });
-    message.success('发布成功：通知书已发放，系统已短信通知成交竞买方「' + (row.winner || '—') + '」登录领取');
+    message.success('发布成功：通知书已发放，系统已短信通知成交方「' + (row.winner || '—') + '」登录领取');
     nav('/admin/award-manage');
   };
 
@@ -241,7 +241,7 @@ function AwardSignForm({ row, nav }: { row: AwardRow; nav: ReturnType<typeof use
           background: '#fafafa',
         }}
       >
-        平台已全面上线电子签章服务，欢迎采购广大采购人及代理机构免费使用。
+        平台已全面上线电子签章服务，欢迎采购广大出租方/处置方及代理机构免费使用。
         <a
           style={{ color: '#1890ff', marginLeft: 4 }}
           onClick={(e) => {
@@ -327,15 +327,12 @@ function AwardSignForm({ row, nav }: { row: AwardRow; nav: ReturnType<typeof use
       </div>
 
       <Modal
-        title="电子签章服务说明（原型演示）"
+        title="电子签章服务说明"
         visible={guide}
         footer={null}
         onCancel={() => setGuide(false)}
       >
-        <p>平台已全面上线电子签章服务，执行方可在本页直接对成交通知书完成电子签章。</p>
-        <p style={{ color: 'rgba(0,0,0,.45)' }}>
-          原型演示：点「亲笔签电子印章」即生成签章后文件（实现期对接第三方电子签章服务）。
-        </p>
+        <p>平台已全面上线电子签章服务，受托方可在本页直接对成交通知书完成电子签章。</p>
       </Modal>
     </PageWrap>
   );

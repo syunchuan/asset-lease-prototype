@@ -2,7 +2,7 @@
    成交通知书共享组件（C-91 对齐电子竞采老前端 award 模块）
    Implements: [REQ-150~156][C-90][C-91]
    步骤条沿用老系统 AwardStepsEnum 文案：
-   编辑通知书 → 发放通知书 → 供应商接收通知书
+   编辑通知书 → 发放通知书 → 竞租方/竞买方接收通知书
    状态呈现＝Badge（圆点＋文字）；状态色 token 标注见 guidelines。
    ========================================================= */
 
@@ -44,7 +44,7 @@ export function nowStamp(): string {
   );
 }
 
-/** 状态 → 步骤条定位：暂存＝编辑通知书；待发放＝发放通知书；已发放 / 已领取＝供应商接收通知书 */
+/** 状态 → 步骤条定位：暂存＝编辑通知书；待发放＝发放通知书；已发放 / 已领取＝竞租方/竞买方接收通知书 */
 export function awardStepOf(state: AwardState): 0 | 1 | 2 {
   if (state === 'save') return 0;
   if (state === 'waitIssue') return 1;
@@ -57,7 +57,7 @@ export function AwardSteps({ current }: { current: 0 | 1 | 2 }) {
     <Steps
       size="small"
       current={current}
-      items={[{ title: '编辑通知书' }, { title: '发放通知书' }, { title: '供应商接收通知书' }]}
+      items={[{ title: '编辑通知书' }, { title: '发放通知书' }, { title: '竞租方/竞买方接收通知书' }]}
       style={{ marginBottom: 24 }}
     />
   );
@@ -103,7 +103,7 @@ export function AwardNoticeDoc({ row, sealed, bare }: { row: AwardRow; sealed: b
       <p>履行起始时间：成交通知书发出之日起 {n.execDays} 日内</p>
       <p style={{ marginTop: 24 }}>特此通知</p>
       <div style={{ position: 'relative', textAlign: 'right', paddingRight: 8, marginTop: 16 }}>
-        {/* 落款：包含部门落款时落款＝部门名，否则＝执行方（REQ-151，C-91） */}
+        {/* 落款：包含部门落款时落款＝部门名，否则＝受托方（REQ-151，C-91） */}
         <div>{n.hasDeptSign && n.deptName ? n.deptName : v.execOrg}</div>
         <div style={{ marginTop: 8 }}>{n.signDate}</div>
         {sealed && (

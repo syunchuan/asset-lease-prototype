@@ -3,11 +3,11 @@
    顶部项目信息 + 同项目标的横向切换（‹ › 循环）；中部左画廊/右信息面板
    （倒计时按 rules.cd「竞价方式 × 当前阶段」派生；价格块起拍价/加价幅度仅竞价）；
    下部选项卡：公告信息（正文内联，与公告详情同源；2026-11-26 用户裁决正文取消「标的物介绍」板块）/
-   竞买须知（按标的派生：在线公开竞价＝报名须知内容，一次性报价/综合评分＝报价须知内容，
+   竞买须知（按标的派生：在线竞价＝报名须知内容，一次报价/综合评审＝报价须知内容，
    2026-11-12 用户裁决，均只读）/ 标的介绍（2026-11-26 用户裁决：显示标的物介绍信息卡
    targetIntroHtml，已取消图片展示）/
    结果信息（2026-11-26 用户裁决：发布结果公告后出现，resultBodyHtml 单源＋公示开关落库渲染）/
-   竞价记录（仅在线公开竞价，已结束追加中标/出局列，C-71）/ 操作手册。
+   竞价记录（仅在线竞价，已结束追加中标/出局列，C-71）/ 操作手册。
    2026-11-23：抽出 TargetDetailContent 共享组件，公告预览页（发布第 3 步 / 「预览」按钮）
    以 preview 态复用同一内容，保证「预览＝门户标的详情」，仅隐藏操作按钮等门户侧交互。
    ========================================================= */
@@ -21,7 +21,7 @@ import { openTab } from '../../nav';
 import { downloadDemoFile } from '../attachment';
 import { AuctionNoticeBody, AuctionNoticeDeposit } from '../admin/AuctionNotice';
 import { QuoteNoticeContent } from '../admin/QuoteNotice';
-import { batch, batches, resultBodyHtml, resultNoticeOpts, rules, setRole, targetIntroHtml, useStoreVersion } from '../../domain';
+import { batch, batches, projectListingBodyHtml, resultBodyHtml, resultNoticeOpts, rules, setRole, targetIntroHtml, useStoreVersion } from '../../domain';
 import type { Batch, BidRecord, ResultNoticeOpt, TargetView } from '../../domain';
 
 /* v2 视觉常量：金额橙（--color-currency） */
@@ -44,7 +44,7 @@ const RelItem = styled.div`
     border-color: #cbd9ee;
   }
   &:hover .rel-title {
-    color: #1677ff;
+    color: #1890ff;
   }
 `;
 const RelTitle = styled.span`
@@ -69,6 +69,90 @@ function useCountdown(targetIso: string, over: string): { text: string; isOver: 
   const m = Math.floor((diff % 3600000) / 60000);
   const s = Math.floor((diff % 60000) / 1000);
   return { text: (d > 0 ? d + ' 天 ' : '') + h + ' 时 ' + m + ' 分 ' + s + ' 秒', isOver: false };
+}
+
+/** 公告预览页标的选项卡（2026-12-24 用户裁决：与公告编辑页 FillInformation 标的选项卡一致，
+ *  并置顶「项目级公告」入口）——sticky 横向标签条 + 圆点 + 选中白底，cur=-1 表示项目级公告；
+ *  C-104 将「其他标的」竖列侧边栏移入门户页后，复用 TargetDetailContent 的公告预览页 /
+ *  公告只读预览页需自带标的切换选项卡（REQ-V4-07） */
+export function TargetTabs({
+  views,
+  cur,
+  onSelect,
+  listingTitle,
+}: {
+  views: TargetView[];
+  cur: number;
+  onSelect: (i: number) => void;
+  listingTitle?: string;
+}) {
+  const items: { i: number; label: string; dot: string; title: string }[] = [
+    { i: -1, label: '项目级公告', dot: '#1890ff', title: listingTitle || ('项目级' + ((views[0]?.flowMode === 'lease') ? '招租公告' : '处置公告')) },
+    ...views.map((vv, i) => ({ i, label: '标的 ' + (i + 1) + ' · ' + (vv.short || '未命名'), dot: '#52c41a', title: vv.name })),
+  ];
+  return (
+    <div style={{ border: '1px solid #d9d9d9', borderRadius: '8px 8px 0 0' }}>
+      <div style={{ position: 'sticky', top: 64, zIndex: 10, background: '#fff' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', padding: '12px 12px 0', background: '#E9EEF6', borderRadius: '7px 7px 0 0' }}>
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', gap: 6, overflowX: 'auto' }}>
+            {items.map((x) => (
+              <div
+                key={x.i}
+                title={x.title}
+                onClick={() => onSelect(x.i)}
+                style={{
+                  padding: '9px 14px',
+                  background: x.i === cur ? '#fff' : '#f0f2f5',
+                  border: '1px solid #d9d9d9',
+                  borderBottom: x.i === cur ? '1px solid #fff' : '1px solid #d9d9d9',
+                  borderRadius: '6px 6px 0 0',
+                  fontSize: 13,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  color: x.i === cur ? '#1890ff' : undefined,
+                }}
+              >
+                <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: x.dot }} />
+                <span>{x.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', padding: '10px 12px', background: '#fff', fontSize: 12, color: 'rgba(0,0,0,.45)' }}>
+          当前：{cur === -1 ? (listingTitle || ('项目级' + ((views[0]?.flowMode === 'lease') ? '招租公告' : '处置公告'))) : '标的 ' + (cur + 1) + ' · ' + (views[cur]?.short || '未命名标的')}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 项目级（批次级）汇总租售公告预览（2026-12-24 用户裁决：公告预览页新增项目级公告预览；
+ *  与门户 NoticeDetail 的 projectListing 同源，正文取 projectListingBodyHtml） */
+export function ProjectListingPreview({
+  proj,
+  listingTitle,
+}: {
+  proj: Batch;
+  listingTitle?: string;
+}) {
+  const gIdx = batches.idx();
+  const title = listingTitle || proj.listingNoticeName || '「' + (proj.projectName || proj.targets[0]?.name || '') + '」' + (proj.flowMode === 'lease' ? '招租公告' : '处置公告');
+  return (
+    <div style={{ border: '1px solid #d9d9d9', borderTop: 'none', borderRadius: '0 0 8px 8px', padding: '20px 24px 24px', background: '#fff' }}>
+      <div style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: '20px 24px' }}>
+        <div style={{ fontSize: 17, fontWeight: 600, margin: '0 0 10px', textAlign: 'center' }}>{title}</div>
+        <div style={{ textAlign: 'center', fontSize: 12, color: 'rgba(0,0,0,.45)' }}>
+          项目编号：{proj.groupNo || '—'}　|　发布单位：{proj.lessor || '—'}　|　发布时间：{String(proj.publishTime || '').slice(0, 10) || '以实际发布时间为准'}
+        </div>
+        <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px dashed #f0f0f0' }}>
+          <Rich html={projectListingBodyHtml(gIdx)} style={{ fontSize: 14, lineHeight: '24px' }} />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -122,8 +206,8 @@ export function TargetDetailContent({
   const cdState = useCountdown(cdTarget, (cd && cd.over) || '');
   const ended = t.phase === 'ended';
 
-  /* 供应商侧时间窗门控：报名未开始不可报名；竞拍大厅仅在竞价窗口内可进入
-     （在线公开竞价＝报名→资格预审→在线竞价；一次性报价/综合评分＝报价窗内参与报价） */
+  /* 竞租方/竞买方侧时间窗门控：报名未开始不可报名；竞拍大厅仅在竞价窗口内可进入
+     （在线竞价＝报名→资格审核→在线竞价；一次报价/综合评审＝报价窗内参与报价） */
   const tsm = (s: string) => {
     const n = new Date(String(s || '').replace(' ', 'T')).getTime();
     return isNaN(n) ? Infinity : n;
@@ -150,7 +234,7 @@ export function TargetDetailContent({
   const recRows = t.records.slice().sort((a, b) => (a.time < b.time ? 1 : -1));
 
   /* 竞买须知 Tab（2026-11-12 用户裁决）：按标的派生二选一——
-     在线公开竞价＝报名须知内容；一次性报价/综合评分＝报价须知内容（均只读，与独立须知页同源） */
+     在线竞价＝报名须知内容；一次报价/综合评审＝报价须知内容（均只读，与独立须知页同源） */
 
   /* 公告信息 Tab：正文与「公告详情」页同源；相关公告＝同一项目的公告（2026-11-10 用户口径） */
   const relNotices = preview ? [] : batches.relatedNotices(t.gIdx, t.idx);
@@ -158,13 +242,13 @@ export function TargetDetailContent({
     atts || (t.flowMode === 'lease' ? [['国有资产租赁合同（模板）.pdf', '286 KB'], ['资产权属证明扫描件.pdf', '1.4 MB']] : [['资产处置合同（模板）.pdf', '312 KB'], ['资产权属证明扫描件.pdf', '1.4 MB']]);
 
   /* 2026-11-26 用户裁决：流转方式 / 竞价模式 / 评审环节已用标签展示，参数区不再冗余重复；
-     2026-11-26 用户裁决：参数区取消报名 / 资格预审 / 竞价 / 延时周期 / 长期挂网等说明；
-     长期挂网模式报名倒计时 / 资格预审时长 / 竞价时长 / 延时周期单列一行，仅展示数值 */
+     2026-11-26 用户裁决：参数区取消报名 / 资格审核 / 竞价 / 延时周期 / 长期挂网等说明；
+     长期挂网模式报名倒计时 / 资格审核时长 / 竞价时长 / 延时周期单列一行，仅展示数值 */
   const params: [string, React.ReactNode][] = [['标的编号', t.code]];
   if (t.hasSignup) params.push(['报名时间', longTerm ? (t.signupStartText || '--') : t.signup]);
   if (longTerm) {
     params.push(['报名倒计时', t.regDuration + ' 小时']);
-    params.push(['资格预审时长', t.auditDuration + ' 小时']);
+    params.push(['资格审核时长', t.auditDuration + ' 小时']);
     params.push(['竞价时长', t.quoteHours + ' 小时 ' + t.quoteMinutes + ' 分钟']);
     params.push(['延时周期', t.delayCycle + ' 分钟']);
   } else {
@@ -173,27 +257,20 @@ export function TargetDetailContent({
   /* 2026-11-26 用户裁决：面积已在起始价右侧展示，参数区取消「面积」行 */
   params.push(['所在地', t.addr]);
   if (t.flowMode === 'lease') params.push(['免租期', t.freeRent], ['租赁计价方式', t.priceModeDesc]);
-  params.push(['原承租人优先权', t.priority]);
+  params.push(['原承租人优先承租权', t.priority]);
 
   return (
     <div>
-      {/* 顶部：批次信息（C-104：新增项目名称 / 项目号；其他标的切换改为页面左侧竖列侧边栏） */}
-      <section style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, padding: 24, marginBottom: 20 }}>
-        <div style={{ minWidth: 0 }}>
-          <h1 style={{ fontSize: 20, margin: 0 }}>{t.name}</h1>
-          <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: 'rgba(0,0,0,.45)' }}>
-            <div>发布单位：{proj.lessor}</div>
-            <div>项目名称：{proj.projectName || '—'}</div>
-            <div>项目号：{proj.groupNo || '—'}</div>
-            <div>联系方式：{proj.contact || '—'}</div>
-          </div>
-        </div>
-      </section>
-
-      {/* 中部：左画廊 / 右信息面板 */}
+      {/* 中部：左画廊 / 右信息面板（2026-12-25 用户裁决：取消顶部信息卡，项目信息移入左栏图片展示区） */}
       <section style={{ display: 'grid', gridTemplateColumns: '1fr 420px', gap: 20, marginBottom: 20 }}>
         <div style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, padding: 24 }}>
           <h2 style={{ fontSize: 15, margin: '0 0 14px' }}>{t.name}</h2>
+          <div style={{ marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: 'rgba(0,0,0,.45)' }}>
+            <div>项目名称：{proj.projectName || '—'}</div>
+            <div>项目号：{proj.groupNo || '—'}</div>
+            <div>发布单位：{proj.lessor}</div>
+            <div>联系方式：{proj.contact || '—'}</div>
+          </div>
           <div
             onClick={() => setZoom(true)}
             style={{ height: 320, borderRadius: 6, background: 'linear-gradient(135deg,#DCE7F7,#EEF3FA)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, color: '#A8B6CC', fontSize: 13, cursor: 'zoom-in' }}
@@ -208,7 +285,7 @@ export function TargetDetailContent({
                 onClick={() => setThumb(n)}
                 style={{
                   flex: '0 0 88px', height: 64, borderRadius: 6, cursor: 'pointer',
-                  border: '1px solid ' + (thumb === n ? '#1677ff' : '#d9d9d9'),
+                  border: '1px solid ' + (thumb === n ? '#1890ff' : '#d9d9d9'),
                   background: 'linear-gradient(135deg,#EAF0F8,#F6F9FD)',
                 }}
               />
@@ -234,7 +311,7 @@ export function TargetDetailContent({
               <>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                   <span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>{cd.label}</span>
-                  <b style={{ fontSize: 20, color: cdState.isOver ? '#E04A48' : '#1677ff', fontVariantNumeric: 'tabular-nums' }}>{cdState.text}</b>
+                  <b style={{ fontSize: 20, color: cdState.isOver ? '#E04A48' : '#1890ff', fontVariantNumeric: 'tabular-nums' }}>{cdState.text}</b>
                   {!cdState.isOver && <span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>{cd.suffix}</span>}
                 </div>
                 <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 6 }}>
@@ -246,11 +323,11 @@ export function TargetDetailContent({
             )}
           </div>
 
-          {/* 价格块：起拍价/加价幅度仅在线公开竞价；单位按计价方式派生（C-88 单价制） */}
+          {/* 价格块：起拍价/加价幅度仅在线竞价；单位按计价方式派生（C-88 单价制） */}
           <div style={{ background: '#FEF9F2', border: '1px solid #F6E3BC', borderRadius: 6, padding: '14px 16px', margin: '16px 0' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, flexWrap: 'wrap' }}>
               <div>
-                <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>{isAuction ? '起拍价' : '起始价格'}</div>
+                <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>{t.flowMode === 'lease' ? '底价（月租金）' : '底价'}</div>
                 <div style={{ fontSize: 18, fontWeight: 700, color: CURRENCY }}>
                   {money(t.price)}
                   <span style={{ fontSize: 12, fontWeight: 400, color: 'rgba(0,0,0,.45)' }}>
@@ -259,7 +336,7 @@ export function TargetDetailContent({
                 </div>
                 {t.flowMode === 'lease' && (
                   <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 2 }}>
-                    月租金起始 {t.monthRentText} · 年租金起始 {t.yearRentText}
+                    底价（月租金） {t.monthRentText} · 年租金底价 {t.yearRentText}
                   </div>
                 )}
               </div>
@@ -289,17 +366,17 @@ export function TargetDetailContent({
             </div>
           </div>
 
-          {/* 参数区：报名/预审仅在线公开竞价；免租期/租赁计价仅资产租赁 */}
+          {/* 参数区：报名/预审仅在线竞价；免租期/租赁计价仅资产租赁 */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {params.map(([k, v]) => (
-              <div key={k} style={{ fontSize: 13 }}>
-                <span style={{ color: 'rgba(0,0,0,.45)', display: 'inline-block', width: 128 }}>{k}</span>
-                <span>{v}</span>
+              <div key={k} style={{ fontSize: 13, display: 'flex', alignItems: 'flex-start' }}>
+                <span style={{ color: 'rgba(0,0,0,.45)', flex: 'none', width: 128 }}>{k}</span>
+                <span style={{ flex: 1, minWidth: 0 }}>{v}</span>
               </div>
             ))}
           </div>
 
-          {/* 操作按钮（供应商侧）：仅门户标的详情显示，公告预览态隐藏 */}
+          {/* 操作按钮（竞租方/竞买方侧）：仅门户标的详情显示，公告预览态隐藏 */}
           {!preview && (
             <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
               {ended ? (
@@ -318,7 +395,7 @@ export function TargetDetailContent({
                     <Button
                       type="primary"
                       onClick={() => {
-                        setRole('供应商');
+                        setRole(`竞租方/${t.terms.party}`);
                         navigate('/admin/signup-notice?no=' + t.code);
                       }}
                     >
@@ -329,7 +406,7 @@ export function TargetDetailContent({
                     <Button
                       type="primary"
                       onClick={() => {
-                        setRole('供应商');
+                        setRole(`竞租方/${t.terms.party}`);
                         navigate('/admin/auction-notice?no=' + t.code);
                       }}
                     >
@@ -340,7 +417,7 @@ export function TargetDetailContent({
                     disabled={!biddingOpen}
                     onClick={() => {
                       if (!biddingOpen) return;
-                      setRole('供应商');
+                      setRole(`竞租方/${t.terms.party}`);
                       navigate('/portal/auction-hall');
                     }}
                   >
@@ -351,7 +428,7 @@ export function TargetDetailContent({
                 <Button
                   type="primary"
                   onClick={() => {
-                    setRole('供应商');
+                    setRole(`竞租方/${t.terms.party}`);
                     navigate('/admin/quote-notice?no=' + t.code);
                   }}
                 >
@@ -381,7 +458,7 @@ export function TargetDetailContent({
               <span
                 key={key}
                 onClick={() => setTab(key)}
-                style={{ padding: '10px 16px', cursor: 'pointer', fontSize: 14, borderBottom: '2px solid ' + (tab === key ? '#1677ff' : 'transparent'), color: tab === key ? '#1677ff' : 'rgba(0,0,0,.65)', fontWeight: tab === key ? 500 : 400 }}
+                style={{ padding: '10px 16px', cursor: 'pointer', fontSize: 14, borderBottom: '2px solid ' + (tab === key ? '#1890ff' : 'transparent'), color: tab === key ? '#1890ff' : 'rgba(0,0,0,.65)', fontWeight: tab === key ? 500 : 400 }}
               >
                 {label}
               </span>
@@ -477,8 +554,8 @@ export function TargetDetailContent({
         {tab === 'manual' && (
           <Rich
             html={
-              '<h3>竞买方操作指引</h3><ol><li>注册并完成实名认证；</li><li>在标的详情页点击「报名 / 参与报价」，系统将跳转至管理端相关页面；</li><li>缴纳保证金并通过资格审核后即可参与竞价。</li></ol>' +
-              '<div style="background:#e6f4ff;border:1px solid #91caff;border-radius:6px;padding:10px 14px;margin-top:10px">完整图文手册请前往 <a style="color:#1677ff;cursor:pointer" onclick="void 0" data-nav="/portal/manual">操作手册</a> 页面查看。</div>'
+              `<h3>${t.terms.party}操作指引</h3><ol><li>注册并完成实名认证；</li><li>在标的详情页点击「报名 / 参与报价」，系统将跳转至管理端相关页面；</li><li>缴纳保证金并通过资格审核后即可参与竞价。</li></ol>` +
+              '<div style="background:#e6f7ff;border:1px solid #b7d6ff;border-radius:6px;padding:10px 14px;margin-top:10px">完整图文手册请前往 <a style="color:#1890ff;cursor:pointer" onclick="void 0" data-nav="/portal/manual">操作手册</a> 页面查看。</div>'
             }
             style={{ fontSize: 14, lineHeight: '26px' }}
           />
@@ -489,7 +566,7 @@ export function TargetDetailContent({
       {!preview && (
         <div
           onClick={() => setCsOpen(true)}
-          style={{ position: 'fixed', right: 20, bottom: 90, background: '#1677ff', color: '#fff', borderRadius: '20px 0 0 20px', padding: '10px 14px', fontSize: 13, cursor: 'pointer', zIndex: 50 }}
+          style={{ position: 'fixed', right: 20, bottom: 90, background: '#1890ff', color: '#fff', borderRadius: '20px 0 0 20px', padding: '10px 14px', fontSize: 13, cursor: 'pointer', zIndex: 50 }}
         >
           客服
         </div>
@@ -604,9 +681,9 @@ export function TargetDetailPage() {
                   lineHeight: '18px',
                   cursor: 'pointer',
                   borderRadius: 4,
-                  border: '1px solid ' + (i === cur ? '#1677ff' : '#f0f0f0'),
-                  background: i === cur ? '#E6F4FF' : '#fff',
-                  color: i === cur ? '#1677ff' : 'rgba(0,0,0,.65)',
+                  border: '1px solid ' + (i === cur ? '#1890ff' : '#f0f0f0'),
+                  background: i === cur ? '#E6F7FF' : '#fff',
+                  color: i === cur ? '#1890ff' : 'rgba(0,0,0,.65)',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',

@@ -81,9 +81,9 @@ function Card({ pIdx, v, st, min, tCount, hideCnt }: { pIdx: number; v: TargetVi
 
         {/* 交易结果信息区 */}
         <div style={{ borderTop: '1px dashed #f0f0f0', marginTop: 10, paddingTop: 10 }}>
-          <Row k={v.bidMode === 'auction' ? '参与竞价的竞买方数量' : '报价竞买方数量'}>
+          <Row k={v.bidMode === 'auction' ? '参与竞价的竞租方/竞买方数量' : '报价竞租方/竞买方数量'}>
             {isReject
-              ? '不显示' /* 手工废标：竞买方信息不进入结果公告 */
+              ? '不显示' /* 手工废标：竞租方/竞买方信息不进入结果公告 */
               : auto
                 ? hideCnt && hideCnt[v.idx]
                   ? '不显示'
@@ -93,9 +93,9 @@ function Card({ pIdx, v, st, min, tCount, hideCnt }: { pIdx: number; v: TargetVi
                   : '—'}
           </Row>
           {v.evalOn && 'quotes' in st && (
-            <Row k="入围拟成交竞买方数量">{st.quotes.filter((q) => q.pass === true).length} 家</Row>
+            <Row k="入围拟成交方数量">{st.quotes.filter((q) => q.pass === true).length} 家</Row>
           )}
-          <Row k="项目要求最少竞买方数量">{min} 家</Row>
+          <Row k="标的要求最少竞租方/竞买方数量">{min} 家</Row>
           <Row k="交易结果">
             {isWin ? '成交' : isReject || auto ? '废标' : isFail ? '流标' : '未确认'}
           </Row>
@@ -104,7 +104,7 @@ function Card({ pIdx, v, st, min, tCount, hideCnt }: { pIdx: number; v: TargetVi
           {auto && <Row k="废标说明">参与人数不足最小家数（{tCount} &lt; {min}）</Row>}
           {isWin && (
             <>
-              <Row k="成交竞买方">
+              <Row k="成交方">
                 {st.result.buyer || '—'} {buyerKind === '个人' ? <Tag>个人</Tag> : buyerKind ? <Tag>机构</Tag> : null}
               </Row>
               <Row k="报价时间">{winner ? winner.time : '—'}</Row>

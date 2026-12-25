@@ -7,7 +7,7 @@
      对齐——复用 TargetDetailContent，默认显示「结果信息」选项卡；发布＝公示结果信息
      （门户标的详情出现「结果信息」选项卡），不再生成独立「标的结果公告」条目
    - 2026-11-26 用户裁决（本次）：取消标的级「自定义结果公告」（富文本仅项目级保留）、
-     取消公告标题设置；保留 是否公示成交候选人排名 / 是否公示报价竞买方数量，
+     取消公告标题设置；保留 是否公示成交候选人排名 / 是否公示报价竞租方/竞买方数量，
      公示开关随发布落库（resultNoticeOpts 侧表，key＝标的编号）
    - 2026-11-24 D-24 评审材料区块（仅存在评审环节的批次显示）：针对项目录入
      评审小组成员名单 + 评审报告（自行上传或系统生成，二选一），未完成不能发布
@@ -69,6 +69,7 @@ export function ResultNoticePage() {
   const p: Batch = list[pIdx] || list[0];
   const tIdx = Math.min(Math.max(row ? row.tIdx : Number(sp.get('t') || 0), 0), (p?.targets.length || 1) - 1);
   const view = p ? batch.view(tIdx, pIdx) : batch.view(0, 0);
+  const PT = view.terms.party;
   /** 全批次标的视图（标的级预览＝TargetDetailContent 对齐，2026-11-26 用户裁决） */
   const views = p ? p.targets.map((_, i) => batch.view(i, pIdx)) : [];
   const no = row?.no || view.code || p?.groupNo || '';
@@ -82,7 +83,7 @@ export function ResultNoticePage() {
   const publishedNoticeCards = cards.filter((c) => !!resultNoticeOpts.get(pIdx, c.v.idx));
   /** 项目名称展示值（D-15 批次级项目名称优先） */
   const projName = p ? String(p.projectName || p.targets[0]?.name || groupNo || '') : '';
-  /** 执行方联系串「姓名　电话」（全角空格分隔，与 resultBodyHtml 联系方式区同口径） */
+  /** 受托方联系串「姓名　电话」（全角空格分隔，与 resultBodyHtml 联系方式区同口径） */
   const execContact = p ? String(p.contact || '').trim().split(/\s+/) : [];
   /** 项目是否存在评审环节（任一标的启用评审 → 评审材料区块与发布门控生效，D-24） */
   const groupEvalOn = !!p && p.targets.some((t) => needEval(t));
@@ -123,8 +124,11 @@ export function ResultNoticePage() {
   /* 2026-12-21 C-101/C-106：显式 scope 查询参数优先——确认完成进入/取消长期挂网默认目标粒度（scope=target），
      项目列表「发布结果公告」默认项目粒度（scope=project）；无显式 scope 时再按草稿恢复 */
   const scopeParam = sp.get('scope');
+  /* 2026-12-24 用户裁决 C-112：开标结果确认页完成确认进入时带 lock=target，
+     锁定标的级且隐藏粒度切换 Tab，仅可对当前标发布结果公告 */
+  const lockTarget = sp.get('lock') === 'target';
   const [scope, setScope] = useState<'project' | 'target'>(
-    scopeParam === 'target'
+    lockTarget || scopeParam === 'target'
       ? 'target'
       : scopeParam === 'project'
         ? 'project'
@@ -150,23 +154,29 @@ export function ResultNoticePage() {
   const [mode, setMode] = useState<'structured' | 'rich'>(
     draft?.mode === 'rich' && draft?.scope === 'project' ? 'rich' : 'structured',
   );
-  /* 富文本当前内容（null＝按 richHtml 重新生成种子；暂存草稿为富文本时恢复草稿内容） */
+  /* 富文本初始展示内容（null＝按 richHtml 生成种子；暂存草稿为富文本时恢复草稿内容） */
   const [richBody, setRichBody] = useState<string | null>(draft?.mode === 'rich' ? draft.richHtml : null);
-  const richRef = React.useRef<HTMLDivElement | null>(null);
+  /* 2026-12-25 用户要求（spec NFR-11）：展示用 HTML 与上传用 HTML 分离——
+     uploadHtml 为上传/暂存用独立数据源（编辑输入时同步），暂存/发布只读该字段，不再从展示 DOM 抓取 innerHTML */
+  const [uploadHtml, setUploadHtml] = useState<string | null>(draft?.mode === 'rich' ? draft.richHtml : null);
   /* 模拟运行期配置「结果公告需审核」 */
   const [needAudit, setNeedAudit] = useState(false);
   const [backOpen, setBackOpen] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
   const [auditOpinion, setAuditOpinion] = useState('');
-
   const docTitle = (view?.noticeName || view?.name || '') + (isChange ? '成交结果变更公告' : '结果公告');
-  /* 公告标题固定派生（2026-11-26 用户裁决：取消公告标题设置）：项目级＝项目名称+结果公告，标的级＝标的名称+结果公告 */
-  const effTitle = scope === 'project' && !isChange ? projName + '结果公告' : docTitle;
+  const defaultTitle = scope === 'project' && !isChange ? projName + '结果公告' : docTitle;
+  /* 2026-12-24 用户裁决：项目级结果公告提供公告名称输入框，默认回填默认派生名称、可编辑；
+     清空后仍按默认派生，发布时仅自定义值落库（默认名不落库，避免改变门户派生标题） */
+  const [noticeTitle, setNoticeTitle] = useState(draft?.noticeTitle || (scope === 'project' && !isChange ? defaultTitle : ''));
+  const [publishModal, setPublishModal] = useState(false);
+
+  const effTitle = scope === 'project' && !isChange && noticeTitle.trim() ? noticeTitle.trim() : defaultTitle;
 
   /* 步骤条：按竞价方式 × 是否启用评审派生；本页处于「发布结果公告」环节 */
   const bidMode = view?.bidMode || 'auction';
   const evalOn = rules.showEval(bidMode) && (rules.evalLocked(bidMode) || !!view?.evalOn);
-  const flowSteps = rules.flowSteps(bidMode, evalOn);
+  const flowSteps = rules.flowSteps(bidMode, evalOn, view?.flowMode || batch.get().flowMode);
   const curStep = Math.max(0, flowSteps.indexOf('发布结果公告'));
 
   /* 富文本初始内容（14.4；2026-11-24 用户裁决：项目级支持自定义；
@@ -178,7 +188,7 @@ export function ResultNoticePage() {
       '<h2 style="text-align:center;font-size:20px;line-height:30px;font-weight:700;margin:0 0 14px">' + effTitle + '</h2>';
     return head + resultProjectBodyHtml(pIdx);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, scope]);
+  }, [mode, scope, effTitle]);
 
   /* 暂存（2026-11-26 用户裁决）：保存当前粒度 / 模式 / 公告设置与内容（resultDrafts，key＝批次），
      再次进入本页自动恢复；发布成功后草稿清除 */
@@ -190,10 +200,20 @@ export function ResultNoticePage() {
       showRank,
       showCnt,
       hideCnt,
-      richHtml: mode === 'rich' ? richRef.current?.innerHTML || richBody || '' : '',
+      noticeTitle,
+      richHtml: mode === 'rich' ? uploadHtml ?? richBody ?? richHtml : '',
       at: nowStamp(),
     });
-    message.success('结果公告已暂存：再次进入本页将恢复上次暂存内容');
+    message.success('结果公告已保存草稿：再次进入本页将恢复上次保存内容');
+  };
+
+  /** 2026-12-24 用户裁决：项目级发布前以弹框提示将一并发布的标的清单，确认后再发布 */
+  const onPublishClick = () => {
+    if (scope === 'project' && !isChange && !needAudit && pendingNoticeCards.length > 0) {
+      setPublishModal(true);
+      return;
+    }
+    doPublish();
   };
 
   const doPublish = () => {
@@ -217,6 +237,7 @@ export function ResultNoticePage() {
     if (scope === 'project') {
       /* Implements: [D-24②][C-106] 项目级结果公告发布：仅对尚未单独发布结果的标的按本页当前公示设置
          一并发布并逐成交标的创建暂存成交通知书（REQ-103 / C-90）；已单独发布的标的保留原公示设置不覆盖 */
+      batch.patch({ projectResultPublished: true, resultNoticeName: noticeTitle.trim() && noticeTitle.trim() !== defaultTitle ? noticeTitle.trim() : undefined });
       let n = 0;
       for (const c of pendingNoticeCards) {
         resultNoticeOpts.save(pIdx, c.v.idx, { showRank, showCnt, hideCnt, at: nowStamp() });
@@ -227,7 +248,7 @@ export function ResultNoticePage() {
         pendingNoticeCards.length > 0
           ? '项目级结果公告发布成功：已一并发布项目下 ' + pendingNoticeCards.length + ' 个尚未发布结果的标的' +
               (kept > 0 ? '；已单独发布的 ' + kept + ' 个标的保留原公示设置、不覆盖' : '') +
-              (n > 0 ? '；自动创建 ' + n + ' 张成交通知书（暂存，见《中标通知书管理》）' : '') +
+              (n > 0 ? '；自动创建 ' + n + ' 张成交通知书（暂存，见《成交通知书管理》）' : '') +
               '，不生成合同'
           : '项目级结果公告发布成功：项目下全部 ' + cards.length + ' 个标的均已单独发布结果公告，保留各自原公示设置、不覆盖，不生成合同',
       );
@@ -241,7 +262,7 @@ export function ResultNoticePage() {
     const n = awards.createForBatch(pIdx, tIdx);
     message.success(
       '结果公告发布成功：已触发结算流程' +
-        (n > 0 ? '、自动创建 ' + n + ' 张成交通知书（暂存，见《中标通知书管理》）' : '') +
+        (n > 0 ? '、自动创建 ' + n + ' 张成交通知书（暂存，见《成交通知书管理》）' : '') +
         '，不生成合同',
     );
     setTimeout(() => openTab('/admin/project-detail?no=' + no), 600);
@@ -270,7 +291,7 @@ export function ResultNoticePage() {
               key={label}
               style={{
                 display: 'flex', alignItems: 'center', gap: 6,
-                color: done || current ? '#1677ff' : 'rgba(0,0,0,.45)',
+                color: done || current ? '#1890ff' : 'rgba(0,0,0,.45)',
                 fontWeight: current ? 500 : undefined,
               }}
             >
@@ -278,7 +299,7 @@ export function ResultNoticePage() {
                 style={{
                   display: 'inline-flex', width: 22, height: 22, borderRadius: '50%', fontSize: 12,
                   alignItems: 'center', justifyContent: 'center',
-                  background: done || current ? '#1677ff' : '#f0f0f0', color: done || current ? '#fff' : 'rgba(0,0,0,.45)',
+                  background: done || current ? '#1890ff' : '#f0f0f0', color: done || current ? '#fff' : 'rgba(0,0,0,.45)',
                 }}
               >
                 {done ? '✓' : i + 1}
@@ -296,7 +317,7 @@ export function ResultNoticePage() {
         message={
           isChange ? (
             <span>
-              本次发布为<b>成交结果变更公告</b>：正文按标的公示变更后的最新成交结果（与老系统口径一致，不展示变更前后对比）。发布后公告内容锁定。
+              本次发布为<b>成交结果变更公告</b>：正文按标的公示变更后的最新成交结果，不展示变更前后对比。发布后公告内容锁定。
             </span>
           ) : (
             <span>
@@ -399,14 +420,16 @@ export function ResultNoticePage() {
 
       {/* ---------- 双粒度切换（2026-11-24 D-24：项目级 / 标的级；2026-11-24 用户裁决：
           粒度与标的切换统一使用选项卡，不再使用下拉列表；变更公告按标的发起不切换） ---------- */}
-      {!isChange && (
+      {!isChange && !lockTarget && (
         <Tabs
           style={{ marginBottom: 16 }}
           activeKey={scope === 'project' ? 'project' : no}
           onChange={(key) => {
             setRichBody(null);
+            setUploadHtml(null);
             if (key === 'project') {
               setScope('project');
+              if (!noticeTitle.trim()) setNoticeTitle(projName + '结果公告');
             } else {
               setScope('target');
               /* 2026-11-26 用户裁决：自定义结果公告仅项目级保留，切到标的级回结构化预览 */
@@ -421,9 +444,9 @@ export function ResultNoticePage() {
         />
       )}
 
-      {/* Implements: [REQ-V4-18] 公示设置区（对照老系统 WinNotice/Preview；
-          2026-11-26 用户裁决：取消公告标题设置，保留两个公示开关；开关仅标的级粒度）——
-          自定义富文本（仅项目级）模式下这些控件不影响内容，整条隐藏 */}
+      {/* Implements: [REQ-V4-18] 公示设置区（对照老系统 WinNotice/Preview）；
+          2026-11-26 用户裁决：标的级取消公告标题设置，保留两个公示开关（仅标的级粒度）；
+          2026-12-24 用户裁决：项目级结果公告增加公告名称输入框，编辑后预览标题与富文本同步 */}
       {mode === 'structured' && (
       <div
         style={{
@@ -432,6 +455,12 @@ export function ResultNoticePage() {
           display: 'flex', alignItems: 'center', gap: 32, flexWrap: 'wrap', fontSize: 14,
         }}
       >
+        {scope === 'project' && !isChange && (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 340 }}>
+            <span style={{ color: 'rgba(0,0,0,.65)', whiteSpace: 'nowrap' }}>公告名称</span>
+            <Input style={{ maxWidth: 460 }} value={noticeTitle} placeholder={defaultTitle} onChange={(e) => setNoticeTitle(e.target.value)} />
+          </span>
+        )}
         {scope === 'target' && view?.showEval && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <span style={{ color: 'rgba(0,0,0,.65)' }}>是否公示成交候选人排名</span>
@@ -440,14 +469,14 @@ export function ResultNoticePage() {
         )}
         {scope === 'target' && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ color: 'rgba(0,0,0,.65)' }}>是否公示报价竞买方数量</span>
+            <span style={{ color: 'rgba(0,0,0,.65)' }}>是否公示报价{PT}数量</span>
             <Switch checked={showCnt} onChange={setShowCnt} checkedChildren="是" unCheckedChildren="否" />
           </span>
         )}
         {/* 自动废标标的「不显示参与人数」勾选（C-51，仅本标的） */}
         {scope === 'target' && card?.st.kind === 'auto' && (
           <Checkbox checked={hideCnt} onChange={(e) => setHideCnt(e.target.checked)}>
-            不显示参与人数（仅参与人数不足自动废标的可勾选，C-51）
+            不显示参与人数（仅参与人数不足自动废标的可勾选）
           </Checkbox>
         )}
       </div>
@@ -462,12 +491,12 @@ export function ResultNoticePage() {
               : scope === 'project'
                 ? '项目级结果公告预览'
                 : '标的详情预览（结果信息默认显示）'
-            : '自定义结果公告（富文本，仅项目级）'}
+            : '自定义结果公告（仅项目级）'}
         </b>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {mode === 'structured' && !isChange && scope === 'project' && (
             /* 自定义结果公告（2026-11-26 用户裁决：仅项目级保留；变更公告按标的发起不支持） */
-            <Button onClick={() => { setRichBody(null); setMode('rich'); }}>自定义结果公告</Button>
+            <Button onClick={() => { setRichBody(null); setUploadHtml(null); setMode('rich'); }}>自定义结果公告</Button>
           )}
           {mode === 'rich' && (
             <Button onClick={() => setBackOpen(true)}>返回结构化预览</Button>
@@ -514,7 +543,7 @@ export function ResultNoticePage() {
               >
                 <span>标的编号：{no}</span>
                 <span>项目编号：{groupNo}</span>
-                <span>公告发布日期：{nowStamp()}（以实际发布时间为准）</span>
+                <span>公告发布日期：{nowStamp()}</span>
               </div>
             </div>
 
@@ -545,7 +574,7 @@ export function ResultNoticePage() {
               >
                 <span>项目名称：{projName}</span>
                 <span>项目编号：{groupNo}</span>
-                <span>公告发布日期：{nowStamp()}（以实际发布时间为准）</span>
+                <span>公告发布日期：{nowStamp()}</span>
               </div>
             </div>
 
@@ -597,7 +626,7 @@ export function ResultNoticePage() {
                       <Tag color={v === '成交' ? 'success' : /废标|流标/.test(v) ? 'error' : 'default'}>{v}</Tag>
                     ),
                   },
-                  { title: '成交竞买方', dataIndex: 'buyer', width: 180 },
+                  { title: '成交方', dataIndex: 'buyer', width: 180 },
                   { title: '成交金额', dataIndex: 'amt', width: 160 },
                 ]}
               />
@@ -607,38 +636,17 @@ export function ResultNoticePage() {
                   (c.st.kind === 'reject' || c.st.kind === 'fail') && !!c.st.result.cancelLongTerm,
               ) && (
                 <p style={{ margin: '10px 0 0', fontSize: 14 }}>
-                  说明：标注「取消长期挂网」的标的，系因无人报价（报名），执行方终止自动延期 / 报名倒计时后，按废标（报价类）/ 流标（竞价类）处理。
+                  说明：标注「取消长期挂网」的标的，系因无人报价（报名），受托方终止自动延期 / 报名倒计时后，按废标（报价类）/ 流标（竞价类）处理。
                 </p>
               )}
-              {/* 项目执行方 / 联系人 / 联系方式（2026-11-26 用户裁决：标的结果列表下方，一行一条，
+              {/* 项目受托方 / 联系人 / 联系方式（2026-11-26 用户裁决：标的结果列表下方，一行一条，
                   标题加粗、字重与一览表表头一致） */}
               <div style={{ marginTop: 12 }}>
-                <p style={{ margin: '0 0 4px' }}><span style={{ fontWeight: 600 }}>项目执行方：</span>{p?.execOrg || '—'}</p>
+                <p style={{ margin: '0 0 4px' }}><span style={{ fontWeight: 600 }}>项目受托方：</span>{p?.execOrg || '—'}</p>
                 <p style={{ margin: 0 }}><span style={{ fontWeight: 600 }}>联系人：</span>{execContact[0] || '—'}</p>
                 <p style={{ margin: 0 }}><span style={{ fontWeight: 600 }}>联系方式：</span>{execContact.slice(1).join(' ') || '—'}</p>
               </div>
-              {/* 2026-12-21 C-102/C-106：项目级发布将一并发布尚未单独发布结果的标的；已单独发布的保留原设置不覆盖 */}
-              {pendingNoticeCards.length > 0 ? (
-                <div style={{ marginTop: 16, padding: '10px 14px', background: '#FFFBE6', border: '1px solid #FFE58F', borderRadius: 4, fontSize: 13 }}>
-                  <div style={{ fontWeight: 600, marginBottom: 6 }}>
-                    以下 {pendingNoticeCards.length} 个标的尚未单独发布结果公告，将随本次项目级结果公告一并发布（采用本页当前公示设置）：
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    {pendingNoticeCards.map((c) => (
-                      <span key={c.v.code}>{c.v.code}　{c.v.name}</span>
-                    ))}
-                  </div>
-                  {publishedNoticeCards.length > 0 && (
-                    <div style={{ marginTop: 8, color: 'rgba(0,0,0,.65)' }}>
-                      已单独发布的 {publishedNoticeCards.length} 个标的保留其原公示设置，不会被本次发布覆盖。
-                    </div>
-                  )}
-                </div>
-              ) : publishedNoticeCards.length > 0 ? (
-                <div style={{ marginTop: 16, padding: '10px 14px', background: '#F6FFED', border: '1px solid #B7EB8F', borderRadius: 4, fontSize: 13 }}>
-                  项目下全部 {cards.length} 个标的均已单独发布结果公告：本次项目级发布不会覆盖各标的原公示设置。
-                </div>
-              ) : null}
+              {/* 2026-12-24 用户裁决：尚未单独发布结果公告的标的提示信息改为发布前弹框，不放在项目级公告下方 */}
             </div>
           </div>
         </div>
@@ -678,14 +686,14 @@ export function ResultNoticePage() {
                 border: '1px solid #f0f0f0', borderTop: 'none', borderBottom: 'none',
               }}
             >
-              标的编号：{no}　　项目编号：{groupNo}　　公告发布日期：{nowStamp()}（以实际发布时间为准）
+              标的编号：{no}　　项目编号：{groupNo}　　公告发布日期：{nowStamp()}
             </div>
           )}
           <div
-            ref={richRef}
             contentEditable
             suppressContentEditableWarning
             dangerouslySetInnerHTML={{ __html: richBody ?? richHtml }}
+            onInput={(e) => setUploadHtml(e.currentTarget.innerHTML)}
             style={{
               border: '1px solid #f0f0f0', borderTop: 'none', borderRadius: '0 0 8px 8px',
               minHeight: 320, padding: '16px 18px', background: '#fff', fontSize: 14, lineHeight: '26px',
@@ -697,8 +705,8 @@ export function ResultNoticePage() {
       {/* 底部按钮（悬浮居中） */}
       <div style={{ height: 56 }} />
       <StickyActionBar>
-        <Button size="large" onClick={doSaveDraft}>暂存</Button>
-        <Button type="primary" size="large" onClick={doPublish}>
+        <Button size="large" onClick={doSaveDraft}>保存草稿</Button>
+        <Button type="primary" size="large" onClick={onPublishClick}>
           {needAudit ? '审核' : '发布'}
         </Button>
       </StickyActionBar>
@@ -707,8 +715,30 @@ export function ResultNoticePage() {
         type="info"
         showIcon
         style={{ marginTop: 16 }}
-        message="「暂存」保存当前公告设置与内容，再次进入本页自动恢复上次暂存内容；「发布」后公告内容锁定，如需变更走标的列表「变更成交结果」流程。本页所有跳转为当前窗口。"
+        message="「保存草稿」保存当前公告设置与内容，再次进入本页自动恢复上次保存内容；「发布」后公告内容锁定，如需变更走标的列表「变更成交结果」流程。本页所有跳转为当前窗口。"
       />
+
+      {/* 项目级发布前提示：将一并发布的标的清单（2026-12-24 用户裁决：弹框展示，不置于公告下方） */}
+      <Modal
+        open={publishModal}
+        title="项目级结果公告一并发布提示"
+        onCancel={() => setPublishModal(false)}
+        onOk={() => { setPublishModal(false); doPublish(); }}
+        okText="确认发布"
+        cancelText="取消"
+      >
+        <Alert type="warning" showIcon style={{ marginBottom: 14 }} message="本次项目级结果公告发布将同步一并发布以下尚未单独发布结果公告的标的（采用本页当前公示设置）：" />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, marginBottom: 12 }}>
+          {pendingNoticeCards.map((c) => (
+            <span key={c.v.code}>{c.v.code}　{c.v.name}</span>
+          ))}
+        </div>
+        {publishedNoticeCards.length > 0 && (
+          <div style={{ fontSize: 13, color: 'rgba(0,0,0,.65)' }}>
+            已单独发布的 {publishedNoticeCards.length} 个标的保留其原公示设置，不会被本次发布覆盖。
+          </div>
+        )}
+      </Modal>
 
       {/* 模式切换二次确认 */}
       <Modal

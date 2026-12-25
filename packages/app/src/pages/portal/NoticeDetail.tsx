@@ -30,7 +30,7 @@ function shiftRange(range: string, days: number): string {
   return range.split('～').map((s) => shiftDays(s.trim(), days)).join(' ～ ');
 }
 
-/** 2026-12-21 C-100：一次性报价自动延期公告正文（延期模板，标题复用变更类型 + [延期] 前缀） */
+/** 2026-12-21 C-100：一次报价自动延期公告正文（延期模板，标题复用变更类型 + [延期] 前缀） */
 function delayBodyHtml(p: Batch, v: TargetView, d: DelayRound): string {
   const cell = 'padding:8px 12px;border:1px solid #f0f0f0;font-size:13px';
   const rows: [string, string, string][] = [
@@ -38,7 +38,7 @@ function delayBodyHtml(p: Batch, v: TargetView, d: DelayRound): string {
     ['报价时间窗', (v.start || v.pub || '—') + ' ～ ' + d.from, (v.start || v.pub || '—') + ' ～ ' + d.to],
   ];
   return (
-    '<p>现对标的「' + v.name + '」（标的编号 ' + v.code + '，项目编号 ' + (p.groupNo || '—') + '）发布自动延期公告：报价截止时参与报价的竞买方数量不足，按规则自动延期，请各潜在竞买人按延期后的时间参与报价。</p>' +
+    '<p>现对标的「' + v.name + '」（标的编号 ' + v.code + '，项目编号 ' + (p.groupNo || '—') + '）发布自动延期公告：报价截止时参与报价的竞租方/竞买方数量不足，按规则自动延期，请各潜在竞租方/竞买方按延期后的时间参与报价。</p>' +
     '<blockquote style="border-left:3px solid #d9d9d9;margin:8px 0;padding:4px 12px;color:rgba(0,0,0,.55)">本标的报价截止时间自动顺延 ' +
     d.days + ' 天（自动延期第 ' + d.round + ' 轮）。</blockquote>' +
     '<table style="border-collapse:collapse;width:100%;margin:8px 0"><tr>' +
@@ -47,7 +47,7 @@ function delayBodyHtml(p: Batch, v: TargetView, d: DelayRound): string {
     rows.map((r) => '<tr>' + r.map((c) => '<td style="' + cell + '">' + c + '</td>').join('') + '</tr>').join('') +
     '</table>' +
     '<p>本次延期为系统自动延期，原已提交的报价数据继续保留、不执行自动废标；报价截止时参与人数仍不足的，将按规则继续自动延期。</p>' +
-    '<p>本延期公告为原租售公告不可分割的组成部分，与原公告不一致之处以本公告为准。</p>'
+    '<p>本延期公告为原公告不可分割的组成部分，与原公告不一致之处以本公告为准。</p>'
   );
 }
 
@@ -68,7 +68,7 @@ function changeBodyHtml(p: Batch, v: TargetView, notice?: RelatedNotice): string
     rows.push(['竞价模式', '倒计时竞价（无人参与则长期挂网）', '倒计时竞价（无人参与则长期挂网，延期后仍按长期挂网口径执行）']);
   const cell = 'padding:8px 12px;border:1px solid #f0f0f0;font-size:13px';
   return (
-    '<p>现对标的「' + v.name + '」（标的编号 ' + v.code + '，项目编号 ' + (p.groupNo || '—') + '）公告内容作如下变更，请各潜在竞买人按变更后的内容参与报名及竞价。</p>' +
+    '<p>现对标的「' + v.name + '」（标的编号 ' + v.code + '，项目编号 ' + (p.groupNo || '—') + '）公告内容作如下变更，请各潜在竞租方/竞买方按变更后的内容参与报名及竞价。</p>' +
     '<blockquote style="border-left:3px solid #d9d9d9;margin:8px 0;padding:4px 12px;color:rgba(0,0,0,.55)">本标的信息交易时间统一延期 5 天' +
     (isCd
       ? '；竞价截止时点以竞价倒计时所产生的延时时间为最终结束时间。'
@@ -80,7 +80,7 @@ function changeBodyHtml(p: Batch, v: TargetView, notice?: RelatedNotice): string
     '</tr>' +
     rows.map((r) => '<tr>' + r.map((c) => '<td style="' + cell + '">' + c + '</td>').join('') + '</tr>').join('') +
     '</table>' +
-    '<p>本变更公告为原租售公告不可分割的组成部分，与原公告不一致之处以本公告为准。</p>'
+    '<p>本变更公告为原公告不可分割的组成部分，与原公告不一致之处以本公告为准。</p>'
   );
 }
 
@@ -217,7 +217,7 @@ export function NoticeDetailPage() {
                     onClick={() => openTab('/portal/notice-detail?p=' + pIdx + '&i=' + tIdx + '&n=' + o.nIdx)}
                     style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', border: '1px solid #f0f0f0', borderRadius: 6, marginBottom: 8, cursor: 'pointer' }}
                   >
-                    <a style={{ color: '#1677ff' }}>{o.title}</a>
+                    <a style={{ color: '#1890ff' }}>{o.title}</a>
                     <span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>{o.date}</span>
                   </div>
                 ))}

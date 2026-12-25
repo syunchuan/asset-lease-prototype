@@ -1,23 +1,23 @@
 ﻿/* =========================================================
    开标结果确认（标的级·两步定标）——移植 asset-lease-v2/admin/open-result.html
-   入口：标的列表「确定开标结果」（一次性报价 / 综合评分）或「确定竞价结果」（在线公开竞价，
+   入口：标的列表「确定开标结果」（一次报价 / 综合评审）或「确定竞价结果」（在线竞价，
          2026-11-12 用户裁决按钮按竞价方式分文案）/ 标的详情 / 标的评审页「结束评审」，
          携带 ?no=<标的编号>&t=<标的下标>
    （2026-11-11 用户裁决：取消开标室工作台，入口直达本页；2026-12-21 C-106 修订：
      确认页合并为单一「完成确认」，一次保存结果并进入当前标的结果公告发布页；
-     委托项目执行方仅「提交给委托方确认」，委托方「完成确认」与自主组织一致；已发布后底部为打印 + 变更公告）
-   - 第①步 确定开标结果：废标 / 流标 / 成交（选成交竞买方 + 原承租人优先权人工确认）
-   - 第②步 成交结果说明：逐竞买方录入成交 / 未成交理由（展示给竞买方）
-   - 流标口径按竞价方式确定（REQ-25 ④、REQ-67A；2026-11-12 用户裁决定稿：在线公开竞价＝
-     报名竞买方数量不满足项目需求，一次性报价 / 综合评分＝报价竞买方数量不满足项目需求），提交写总线 openResults
-     （2026-11-12 用户裁决：逐竞买方理由 reasons 与废标 / 流标说明 resultDesc 随结果落库，
+     委托项目受托方仅「提交给委托方确认」，委托方「完成确认」与自主组织一致；已发布后底部为打印 + 变更公告）
+   - 第①步 确定开标结果：废标 / 流标 / 成交（选成交方 + 原承租人优先承租权人工确认）
+   - 第②步 成交结果说明：逐竞租方/竞买方录入成交 / 未成交理由（展示给竞租方/竞买方）
+   - 流标口径按竞价方式确定（REQ-25 ④、REQ-67A；2026-11-12 用户裁决定稿：在线竞价＝
+     报名竞租方/竞买方数量不满足项目需求，一次报价 / 综合评审＝报价竞租方/竞买方数量不满足项目需求），提交写总线 openResults
+     （2026-11-12 用户裁决：逐竞租方/竞买方理由 reasons 与废标 / 流标说明 resultDesc 随结果落库，
        供「成交结果会签单」打印真实数据）
    - REQ-V4-14.1（A-1）：参与人数不足（< 最少家数）报价 / 竞价结束后自动废标，
      标的状态置「待发布结果公告」
      - 委托项目流转（REQ-75）：组织形式 / 委托方信息与流程提示保留本页
-     （2026-11-12 用户裁决：取消「演示切换」按钮；初始固定「执行方·待提交」，
+     （2026-11-12 用户裁决：取消「演示切换」按钮；初始固定「受托方·待提交」，
        点「提交给委托方确认」后转「委托方·待确认」并落库（openResults.submittedToClient）；
-       执行方环节仅可 打印成交结果 / 提交委托方确认，发布结果公告为委托方终局决策）
+       受托方环节仅可 打印成交结果 / 提交委托方确认，发布结果公告为委托方终局决策）
      - 自主组织（batch.orgType='self'，2026-11-12 新增演示批次 FZ-2026-012）：无委托流转环节，
      结果确认后直接出现「结束确认，发布结果公告」
    - 变更成交结果（2026-11-12 用户裁决·晚）：页面内不设「变更成交结果」按钮——变更动作仅由
@@ -25,7 +25,7 @@
      成交结果列表）；变更模式重新确认后以「发布结果变更公告」公示（结果公告发布页按
      ?change=1 出「成交结果变更公告」口径，正文按标的公示最新结果，无变更前后对比）
    - 已发布结果公告的已确认结果：底部仅 打印成交结果 + 发布结果变更公告（2026-11-12 用户裁决）；
-     未发布状态为单一「完成确认」（委托执行方为「提交给委托方确认」），C-106：不再弹“继续确认下一标的”，
+     未发布状态为单一「完成确认」（委托受托方为「提交给委托方确认」），C-106：不再弹“继续确认下一标的”，
      点击后保存并进入当前标的结果公告发布页（可发布或直接离开，项目列表发布项目级时兜底一并发布）
    - 变更模式（?change=1）底部仅 打印成交结果 + 发布结果变更公告，且**不设「下一步 / 提交开标结果」**：
      「发布结果变更公告」本身就是提交动作（落库变更后的结果 + 作废重建通知书 + 进入变更公告页），
@@ -48,13 +48,13 @@ const { TextArea } = Input;
 /* 成交 / 未成交理由选项（逐字取自 v2 open-result.html） */
 const WIN_REASONS = [
   '报价最高',
-  '报价最高，但存在相同报价竞买方，由采购人选择为成交竞买方',
-  '（排除排名靠前的未成交竞买方）报价最高',
+  '报价最高，但存在相同报价竞租方/竞买方，由出租方/处置方选择为成交方',
+  '（排除排名靠前的未成交方）报价最高',
   '其他',
 ];
 const LOSE_REASONS = [
   '存在更高报价',
-  '报价最高，但存在相同报价竞买方，采购人选择了其他竞买方',
+  '报价最高，但存在相同报价竞租方/竞买方，出租方/处置方选择了其他竞租方/竞买方',
   '其他',
 ];
 
@@ -85,6 +85,7 @@ export function OpenResultPage() {
   const views = row?.targetCount ? allViews.slice(0, row.targetCount) : allViews;
   const tIdx = Math.min(Math.max(Number(sp.get('t') || 0), 0), views.length - 1);
   const view = views[tIdx];
+  const PT = view.terms.party;
   /* 对外跳转一律带当前标的编号（2026-11-12 修复）：findRow 返回的是分组演示行，
      其 no 为该分组首标的编号，用它跳 结果公告 / 打印成交结果 / 标的详情 会在
      多标的批次下令目标页解析回第 1 个标的（变更成交结果后公告显示成别的标的结果） */
@@ -96,18 +97,18 @@ export function OpenResultPage() {
      缺省＝agent 委托代理（须提交委托方确认，2026-11-12 用户裁决新增自主演示批次） */
   const isSelf = p.orgType === 'self';
 
-  /* 定标环节文案按竞价方式分口径（2026-11-12 用户裁决）：在线公开竞价＝竞价结果，
-     一次性报价 / 综合评分＝开标结果（页面标题、环节指示、提交按钮、提示语统一跟随） */
+  /* 定标环节文案按竞价方式分口径（2026-11-12 用户裁决）：在线竞价＝竞价结果，
+     一次报价 / 综合评审＝开标结果（页面标题、环节指示、提交按钮、提示语统一跟随） */
   const isAuction = view.bidMode === 'auction';
   const confirmText = isAuction ? '竞价结果' : '开标结果';
 
-  /* 流标口径：在线公开竞价取报名竞买方数量（系统常量最少 1 家），
-     一次性报价 / 综合评分取报价 / 入围竞买方数量（REQ-25 ④、REQ-67A） */
-  const countLabel = rules.countText(view.bidMode);
+  /* 流标口径：在线竞价取报名竞租方/竞买方数量（系统常量最少 1 家），
+     一次报价 / 综合评审取报价 / 入围{PT}数量（REQ-25 ④、REQ-67A） */
+  const countLabel = rules.countText(view.bidMode, view.flowMode);
   const count = quotes.length;
   const min = view.bidMode === 'auction' ? 1 : t.minBidders;
   const failDisabled = count >= min;
-  /* 2026-12-21 C-100：启用自动延期且未取消长期挂网的一次性报价标的，人数不足不自动废标 */
+  /* 2026-12-21 C-100：启用自动延期且未取消长期挂网的一次报价标的，人数不足不自动废标 */
   const autoDelayHold = !isAuction && !!t.autoDelay && !t.longTermCancelledAt;
   const countTitle =
     countLabel + ' ' + count + (failDisabled
@@ -117,8 +118,8 @@ export function OpenResultPage() {
 
   /* 步骤条：按竞价方式 × 是否启用评审派生；本页处于「确认开标结果 / 确认竞价结果」环节 */
   const bidMode = row?.bid ? rules.modeOfText(row.bid) : view.bidMode;
-  const evalOn = rules.showEval(bidMode) && (rules.evalLocked(bidMode, view.winRuleVal) || view.evalOn);
-  const flowSteps = rules.flowSteps(bidMode, evalOn);
+  const evalOn = rules.evalLocked(bidMode, view.winRuleVal) || view.evalOn;
+  const flowSteps = rules.flowSteps(bidMode, evalOn, view.flowMode);
   const curStep = Math.max(0, flowSteps.indexOf(bidMode === 'auction' ? '确认竞价结果' : '确认开标结果'));
 
   /* 开标结果选择（已确认过则回显原结果） */
@@ -137,13 +138,13 @@ export function OpenResultPage() {
     stored?.status === '成交' && quotes.length > 0 ? 2 : 1,
   );
   const [fbType, setFbType] = useState<'perf' | 'other'>(
-    stored?.status === '废标' && stored.resultDesc && stored.resultDesc !== '竞买方未履约，详见未履约说明附件'
+    stored?.status === '废标' && stored.resultDesc && stored.resultDesc !== `${PT}未履约，详见未履约说明附件`
       ? 'other'
       : 'perf',
   );
   /** 废标说明文本（fbType＝other 时的必填说明，随结果落库） */
   const [descText, setDescText] = useState(
-    stored?.status === '废标' && stored.resultDesc && stored.resultDesc !== '竞买方未履约，详见未履约说明附件'
+    stored?.status === '废标' && stored.resultDesc && stored.resultDesc !== `${PT}未履约，详见未履约说明附件`
       ? stored.resultDesc
       : '',
   );
@@ -156,7 +157,7 @@ export function OpenResultPage() {
   /* 第②步成交 / 未成交理由（key＝报价 id） */
   const [reasons, setReasons] = useState<Record<string, string>>(() => ({ ...(stored?.reasons || {}) }));
   /* 变更成交结果（2026-11-12 用户裁决·晚）：页面内不设变更按钮；列表「变更成交结果」
-     新窗口直达本页（?change=1）进入变更模式——可变更成交竞买方 / 变更为废标 / 流标；
+     新窗口直达本页（?change=1）进入变更模式——可变更成交方 / 变更为废标 / 流标；
      已废标 / 流标结果不可变更（列表无入口）；评审结果不随变更修改（评审页对已落库结果锁定） */
   const changeMode = sp.get('change') === '1' && !!stored;
   /* 结果公告是否已发布（C-106：目标粒度结果公告已单独发布，或分组级已发布；已发布后底部＝打印成交结果 + 发布结果变更公告） */
@@ -164,10 +165,10 @@ export function OpenResultPage() {
   /* 变更模式进入提示（对齐原页内变更按钮的 toast 口径） */
   React.useEffect(() => {
     if (changeMode)
-      message.info('已进入变更成交结果模式：改选成交竞买方（或改为废标 / 流标）后，点「发布结果变更公告」即提交变更并进入变更公告页（评审结果不可变更）');
+      message.info('已进入变更成交结果模式：改选成交方（或改为废标 / 流标）后，点「发布结果变更公告」即提交变更并进入变更公告页（评审结果不可变更）');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  /** 报价详情弹框（竞买方行「查看」） */
+  /** 报价详情弹框（竞租方/竞买方行「查看」） */
   const [quoteDetail, setQuoteDetail] = useState<OpenQuote | null>(null);
   /** 未履约说明附件是否已删除（真实移除） */
   const [attachmentRemoved, setAttachmentRemoved] = useState(false);
@@ -203,7 +204,7 @@ export function OpenResultPage() {
         }
       : {};
     if (res === 'win' && winner) {
-      /* 逐竞买方理由随结果落库（成交结果会签单打印真实数据，2026-11-12 用户裁决） */
+      /* 逐竞租方/竞买方理由随结果落库（成交结果会签单打印真实数据，2026-11-12 用户裁决） */
       const rs: Record<string, string> = {};
       quotes.forEach((q, i) => { rs[q.id] = reasonOf(q, i); });
       openResults.save(pIdx, view.idx, {
@@ -218,7 +219,7 @@ export function OpenResultPage() {
         /* 废标 / 流标说明落库：未履约＝固定口径（附件演示件），其他＝必填文本，流标＝固定流标口径 */
         resultDesc:
           res === 'reject'
-            ? fbType === 'perf' ? '竞买方未履约，详见未履约说明附件' : descText || '其他'
+            ? fbType === 'perf' ? `${PT}未履约，详见未履约说明附件` : descText || '其他'
             : rules.failReason(view.bidMode),
       });
     }
@@ -230,11 +231,11 @@ export function OpenResultPage() {
   const publishChange = () => {
     if (res === 'win') {
       if (!winner) {
-        message.error('请选择成交竞买方');
+        message.error('请选择成交方');
         return;
       }
       if (prioShow && !prioChk) {
-        message.error('请人工确认原承租人优先权匹配');
+        message.error('请人工确认原承租人优先承租权匹配');
         return;
       }
     }
@@ -244,22 +245,22 @@ export function OpenResultPage() {
     message.success(
       '成交结果已变更，正在打开变更公告页，请核对后发布' +
         (rb.voided || rb.created
-          ? '；原成交通知书已作废 ' + rb.voided + ' 张，并按新成交结果重建暂存 ' + rb.created + ' 张（见《中标通知书管理》）'
+          ? '；原成交通知书已作废 ' + rb.voided + ' 张，并按新成交结果重建暂存 ' + rb.created + ' 张（见《成交通知书管理》）'
           : ''),
     );
     navigate('/admin/result-notice?no=' + no + '&t=' + view.idx + '&change=1');
   };
 
-  /* ---------- 委托项目流转（REQ-75）：演示切换已取消（2026-11-12），初始＝执行方·待提交；
+  /* ---------- 委托项目流转（REQ-75）：演示切换已取消（2026-11-12），初始＝受托方·待提交；
      提交给委托方确认落库（submittedToClient），刷新 / 上一步返回后仍保持「委托方·待确认」；
-     2026-12-21 C-106：执行方仅提交给委托方确认（一次保存并提交），委托方「完成确认」与自主组织一致 ---------- */
+     2026-12-21 C-106：受托方仅提交给委托方确认（一次保存并提交），委托方「完成确认」与自主组织一致 ---------- */
   const [flow, setFlow] = useState<'agent' | 'client'>(!isSelf && stored?.submittedToClient ? 'client' : 'agent');
   const FLOW_TIP: Record<string, string> = {
-    agent: '委托项目（执行方视角）：填写结果后点击「提交给委托方确认」，一次保存并提交，提交后执行方不可再修改，等待委托方「完成确认」进入标的结果公告发布页。',
-    client: '委托项目（委托方视角）：执行方已提交，点击「完成确认」与自主组织效果一致——保存当前标的结果并进入当前标的结果公告发布页。',
+    agent: '委托项目（受托方视角）：填写结果后点击「提交给委托方确认」，一次保存并提交，提交后受托方不可再修改，等待委托方「完成确认」进入标的结果公告发布页。',
+    client: '委托项目（委托方视角）：受托方已提交，点击「完成确认」与自主组织效果一致——保存当前标的结果并进入当前标的结果公告发布页。',
   };
   /* 已发布结果公告：委托流转已走完，当前环节与提示改按「结果已发布 / 变更走列表入口」口径（2026-11-12 用户裁决） */
-  const PUBLISHED_TIP = '结果公告已发布：如需变更成交结果，请从标的列表「变更成交结果」进入本页变更模式；改选成交竞买方后直接点「发布结果变更公告」提交变更并公示最新结果。';
+  const PUBLISHED_TIP = '结果公告已发布：如需变更成交结果，请从标的列表「变更成交结果」进入本页变更模式；改选成交方后直接点「发布结果变更公告」提交变更并公示最新结果。';
 
   const primaryLabel =
     step === 1 && res === 'win'
@@ -269,15 +270,15 @@ export function OpenResultPage() {
         : '完成确认';
 
   /* 2026-12-21 C-106：确认页单入口——合并提交与完成确认，一次保存结果并进入当前标的结果公告发布页；
-     委托执行方仅保存并提交给委托方确认；取消“继续确认下一标的”弹窗 */
+     委托受托方仅保存并提交给委托方确认；取消“继续确认下一标的”弹窗 */
   const finalizeConfirm = () => {
     if (res === 'win') {
       if (!winner) {
-        message.error('请选择成交竞买方');
+        message.error('请选择成交方');
         return;
       }
       if (prioShow && !prioChk) {
-        message.error('请人工确认原承租人优先权匹配');
+        message.error('请人工确认原承租人优先承租权匹配');
         return;
       }
     }
@@ -291,17 +292,19 @@ export function OpenResultPage() {
       return;
     }
     message.success(confirmText + '已完成确认，正在进入标的结果公告发布页');
-    navigate('/admin/result-notice?no=' + no + '&t=' + view.idx + '&scope=target');
+    /* 2026-12-24 用户裁决 C-112：完成确认进入的结果发布页锁定标的级（lock=target），
+       仅可对当前标发布结果公告；项目级结果公告仍从项目列表入口发起 */
+    navigate('/admin/result-notice?no=' + no + '&t=' + view.idx + '&scope=target&lock=target');
   };
 
   const primaryAction = () => {
     if (step === 1 && res === 'win') {
       if (!winner) {
-        message.error('请选择成交竞买方');
+        message.error('请选择成交方');
         return;
       }
       if (prioShow && !prioChk) {
-        message.error('请人工确认原承租人优先权匹配');
+        message.error('请人工确认原承租人优先承租权匹配');
         return;
       }
       toStep(2);
@@ -325,7 +328,7 @@ export function OpenResultPage() {
               key={label}
               style={{
                 display: 'flex', alignItems: 'center', gap: 6,
-                color: done || current ? '#1677ff' : 'rgba(0,0,0,.45)',
+                color: done || current ? '#1890ff' : 'rgba(0,0,0,.45)',
                 fontWeight: current ? 500 : undefined,
               }}
             >
@@ -333,7 +336,7 @@ export function OpenResultPage() {
                 style={{
                   display: 'inline-flex', width: 22, height: 22, borderRadius: '50%', fontSize: 12,
                   alignItems: 'center', justifyContent: 'center',
-                  background: done || current ? '#1677ff' : '#f0f0f0', color: done || current ? '#fff' : 'rgba(0,0,0,.45)',
+                  background: done || current ? '#1890ff' : '#f0f0f0', color: done || current ? '#fff' : 'rgba(0,0,0,.45)',
                 }}
               >
                 {done ? '✓' : i + 1}
@@ -352,18 +355,15 @@ export function OpenResultPage() {
           <span><span style={{ color: 'rgba(0,0,0,.45)' }}>标的编号：</span>{view.code}</span>
           <span><span style={{ color: 'rgba(0,0,0,.45)' }}>项目编号：</span>{p.groupNo || '—'}</span>
           <span><span style={{ color: 'rgba(0,0,0,.45)' }}>竞价方式：</span>{view.bidText}</span>
-          {view.showEval && (
-            <span><span style={{ color: 'rgba(0,0,0,.45)' }}>是否存在评审环节：</span>{view.evalText}</span>
-          )}
           <span><span style={{ color: 'rgba(0,0,0,.45)' }}>{countLabel}：</span>{count} 家</span>
           {view.evalOn && (
-            <span><span style={{ color: 'rgba(0,0,0,.45)' }}>入围竞买方数量：</span>{passed} 家</span>
+            <span><span style={{ color: 'rgba(0,0,0,.45)' }}>入围{PT}数量：</span>{passed} 家</span>
           )}
           <span>
-            <span style={{ color: 'rgba(0,0,0,.45)' }}>要求最少竞买方数量：</span>
+            <span style={{ color: 'rgba(0,0,0,.45)' }}>要求最少{PT}数量：</span>
             {view.bidMode === 'auction' ? '1 家（系统常量）' : t.minBidders + ' 家'}
           </span>
-          <span><span style={{ color: 'rgba(0,0,0,.45)' }}>是否开启原承租人优先权：</span>{t.priorityRight ? '是' : '否'}</span>
+          <span><span style={{ color: 'rgba(0,0,0,.45)' }}>是否开启原承租人优先承租权：</span>{t.priorityRight ? '是' : '否'}</span>
           {t.priorityRight && (
             <span><span style={{ color: 'rgba(0,0,0,.45)' }}>原承租人：</span>{t.priorityTenant}</span>
           )}
@@ -371,12 +371,12 @@ export function OpenResultPage() {
             <span style={{ color: 'rgba(0,0,0,.45)' }}>系统推荐{isAuction ? '竞价' : '开标'}结果：</span>
             {quotes.length ? <Tag color="success">成交</Tag> : <Tag color="error">流标</Tag>}
           </span>
-          <span><span style={{ color: 'rgba(0,0,0,.45)' }}>系统推荐成交竞买方：</span>{quotes[0]?.buyer || '--'}</span>
+          <span><span style={{ color: 'rgba(0,0,0,.45)' }}>系统推荐成交方：</span>{quotes[0]?.buyer || '--'}</span>
         </div>
       </div>
 
       {/* 组织形式与委托流转（REQ-75）：2026-11-12 用户裁决取消「演示切换」按钮，
-          保留组织形式 / 委托方信息与流程提示；流程初始固定「执行方·待提交」，
+          保留组织形式 / 委托方信息与流程提示；流程初始固定「受托方·待提交」，
           点「提交给委托方确认」后转「委托方·待确认」，底部按钮仍按状态显隐 */}
       <div
         style={{
@@ -395,7 +395,7 @@ export function OpenResultPage() {
                 <span style={{ color: 'rgba(0,0,0,.45)' }}>委托方：</span>两江新区国有资产经营管理有限公司
               </span>
               <span style={{ fontSize: 13, color: 'rgba(0,0,0,.45)', marginLeft: 8 }}>
-                当前环节：{published ? '已发布结果公告' : flow === 'agent' ? '执行方·待提交' : '委托方·待确认'}
+                当前环节：{published ? '已发布结果公告' : flow === 'agent' ? '受托方·待提交' : '委托方·待确认'}
               </span>
             </>
           )}
@@ -414,12 +414,12 @@ export function OpenResultPage() {
           border: '1px solid #f0f0f0', borderRadius: 8, padding: '14px 20px', marginBottom: 16,
         }}
       >
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: step === 1 ? '#1677ff' : 'rgba(0,0,0,.45)', fontWeight: step === 1 ? 500 : undefined }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: step === 1 ? '#1890ff' : 'rgba(0,0,0,.45)', fontWeight: step === 1 ? 500 : undefined }}>
           <span
             style={{
               width: 20, height: 20, borderRadius: '50%', fontSize: 11, display: 'inline-flex',
               alignItems: 'center', justifyContent: 'center',
-              background: step === 1 ? '#1677ff' : '#f0f0f0', color: step === 1 ? '#fff' : 'rgba(0,0,0,.45)',
+              background: step === 1 ? '#1890ff' : '#f0f0f0', color: step === 1 ? '#fff' : 'rgba(0,0,0,.45)',
             }}
           >
             1
@@ -430,12 +430,12 @@ export function OpenResultPage() {
         {!published && (
           <>
             <span style={{ color: '#C9D2E0' }}>→</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: step === 2 ? '#1677ff' : 'rgba(0,0,0,.45)', fontWeight: step === 2 ? 500 : undefined }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: step === 2 ? '#1890ff' : 'rgba(0,0,0,.45)', fontWeight: step === 2 ? 500 : undefined }}>
               <span
                 style={{
                   width: 20, height: 20, borderRadius: '50%', fontSize: 11, display: 'inline-flex',
                   alignItems: 'center', justifyContent: 'center',
-                  background: step === 2 ? '#1677ff' : '#f0f0f0', color: step === 2 ? '#fff' : 'rgba(0,0,0,.45)',
+                  background: step === 2 ? '#1890ff' : '#f0f0f0', color: step === 2 ? '#fff' : 'rgba(0,0,0,.45)',
                 }}
               >
                 2
@@ -486,7 +486,7 @@ export function OpenResultPage() {
               message={
                 <span>
                   参与人数不足（{countLabel} {count} 家 &lt; 要求最少 {min} 家）：系统已<b>自动废标</b>，标的状态置为「待发布结果公告」；
-                  后续可在结果公告发布页勾选不显示参与人数（C-51）。
+                  后续可在结果公告发布页勾选不显示参与人数。
                 </span>
               }
             />
@@ -500,7 +500,7 @@ export function OpenResultPage() {
             >
               <b>{isAuction ? '竞价结果选择' : '开标结果选择'}</b>
               <span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>
-                流标仅在{countLabel}少于项目要求最少数量时可选
+                流标仅在{countLabel}少于标的要求最少数量时可选
               </span>
             </div>
             <div style={{ padding: 16 }}>
@@ -523,8 +523,8 @@ export function OpenResultPage() {
                   <div style={{ fontSize: 13, marginBottom: 6 }}>
                     <span style={{ color: '#ff4d4f', marginRight: 2 }}>*</span>流标说明
                   </div>
-                  {/* 流标类型选项（2026-11-12 用户裁决）：在线公开竞价＝报名竞买方数量不满足项目需求；
-                      一次性报价 / 综合评分＝报价竞买方数量不满足项目需求（仅一项，固定口径） */}
+                  {/* 流标类型选项（2026-11-12 用户裁决）：在线竞价＝报名竞租方/竞买方数量不满足项目需求；
+                      一次报价 / 综合评审＝报价{PT}数量不满足项目需求（仅一项，固定口径） */}
                   <Select style={{ width: 520 }} value={rules.failReason(view.bidMode)}
                     options={[rules.failReason(view.bidMode)].map((s) => ({ value: s, label: s }))} />
                 </div>
@@ -541,7 +541,7 @@ export function OpenResultPage() {
                     value={fbType}
                     onChange={(v) => setFbType(v as 'perf' | 'other')}
                     options={[
-                      { value: 'perf', label: '竞买方未履约' },
+                      { value: 'perf', label: `${PT}未履约` },
                       { value: 'other', label: '其他' },
                     ]}
                   />
@@ -590,7 +590,7 @@ export function OpenResultPage() {
             </div>
           </div>
 
-          {/* 选择成交竞买方 */}
+          {/* 选择成交方 */}
           {res === 'win' && (
             <div style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, marginBottom: 16 }}>
               <div
@@ -599,7 +599,7 @@ export function OpenResultPage() {
                   padding: '12px 16px', borderBottom: '1px solid #f0f0f0',
                 }}
               >
-                <b>选择成交竞买方</b>
+                <b>选择成交方</b>
                 <span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>默认选中系统推荐；可改选，改选后须核对理由</span>
               </div>
               <div style={{ padding: 16 }}>
@@ -607,7 +607,7 @@ export function OpenResultPage() {
                   type="info"
                   showIcon
                   style={{ marginBottom: 16 }}
-                  message="推荐竞买方排名，排序优先级为：竞买方报价金额更高；当出现相同最高报价时，原承租人优先。"
+                  message={`推荐${PT}排名，排序优先级为：${PT}报价金额更高；当出现相同最高报价时，原承租人优先。`}
                 />
                 <Table
                   rowKey="id"
@@ -625,7 +625,7 @@ export function OpenResultPage() {
                     },
                     { title: '推荐排名', key: 'rank', width: 80, render: (_: unknown, __: OpenQuote, i: number) => <b>{i + 1}</b> },
                     {
-                      title: '报价竞买方',
+                      title: `报价${PT}`,
                       key: 'buyer',
                       render: (_: unknown, q: OpenQuote) => (
                         <span>
@@ -644,7 +644,7 @@ export function OpenResultPage() {
                         </span>
                       ),
                     },
-                    { title: '竞买方报价' + (view.flowMode === 'lease' ? '（元 / 月）' : '（元）'), key: 'amt', width: 140, render: (_: unknown, q: OpenQuote) => money(q.amt) },
+                    { title: `${PT}报价` + (view.flowMode === 'lease' ? '（元 / 月）' : '（元）'), key: 'amt', width: 140, render: (_: unknown, q: OpenQuote) => money(q.amt) },
                     { title: '报价时间', dataIndex: 'time', width: 160 },
                     { title: '联系人', dataIndex: 'contact', width: 110 },
                     { title: '联系电话', dataIndex: 'phone', width: 130 },
@@ -653,7 +653,7 @@ export function OpenResultPage() {
                       key: 'op',
                       width: 80,
                       render: (_: unknown, r: OpenQuote) => (
-                        <a style={{ color: '#1677ff' }} onClick={() => setQuoteDetail(r)}>
+                        <a style={{ color: '#1890ff' }} onClick={() => setQuoteDetail(r)}>
                           查看
                         </a>
                       ),
@@ -687,7 +687,7 @@ export function OpenResultPage() {
               type="warning"
               showIcon
               style={{ marginBottom: 16 }}
-              message="请您对竞买方成交及未成交理由进行编辑，理由将展示给竞买方。"
+              message={`请您对${PT}成交及未成交理由进行编辑，理由将展示给${PT}。`}
             />
             <Table
               rowKey="id"
@@ -697,7 +697,7 @@ export function OpenResultPage() {
               columns={[
                 { title: '推荐排名', key: 'rank', width: 80, render: (_: unknown, __: OpenQuote, i: number) => <b>{i + 1}</b> },
                 {
-                  title: '报价竞买方',
+                  title: `报价${PT}`,
                   key: 'buyer',
                   render: (_: unknown, q: OpenQuote) => (
                     <span>
@@ -706,7 +706,7 @@ export function OpenResultPage() {
                     </span>
                   ),
                 },
-                { title: '竞买方报价' + (view.flowMode === 'lease' ? '（元 / 月）' : '（元）'), key: 'amt', width: 140, render: (_: unknown, q: OpenQuote) => money(q.amt) },
+                { title: `${PT}报价` + (view.flowMode === 'lease' ? '（元 / 月）' : '（元）'), key: 'amt', width: 140, render: (_: unknown, q: OpenQuote) => money(q.amt) },
                 {
                   title: '是否成交',
                   key: 'win',
@@ -727,7 +727,7 @@ export function OpenResultPage() {
                       />
                       {needManual(q) && (
                         <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 4 }}>
-                          排名在成交竞买方之前的未成交竞买方，理由<b>留空须人工填写</b>。
+                          排名在成交方之前的未成交方，理由<b>留空须人工填写</b>。
                         </div>
                       )}
                     </>
@@ -737,14 +737,14 @@ export function OpenResultPage() {
             />
             <div style={{ marginTop: 16 }}>
               <Checkbox checked={smsChk} onChange={(e) => setSmsChk(e.target.checked)}>
-                短信通知成交竞买方把相关资质原件送来审验
+                短信通知成交方把相关资质原件送来审验
               </Checkbox>
             </div>
           </div>
         </div>
       )}
 
-      {/* 底部操作：2026-12-21 C-106 单入口——未发布时仅「完成确认」（委托方同）/ 执行方「提交给委托方确认」；
+      {/* 底部操作：2026-12-21 C-106 单入口——未发布时仅「完成确认」（委托方同）/ 受托方「提交给委托方确认」；
           已发布后底部＝打印成交结果 + 发布结果变更公告；无“继续确认下一标的”弹窗 */}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
         {view.evalOn && (
@@ -769,7 +769,7 @@ export function OpenResultPage() {
           </>
         ) : (
           <>
-            {step === 2 && <Button size="large" onClick={() => toStep(1)}>重新选择成交竞买方</Button>}
+            {step === 2 && <Button size="large" onClick={() => toStep(1)}>重新选择成交方</Button>}
             <Button type="primary" size="large" disabled={autoDelayHold} onClick={primaryAction}>
               {primaryLabel}
             </Button>
@@ -788,7 +788,7 @@ export function OpenResultPage() {
           <div style={{ fontSize: 13, lineHeight: '28px' }}>
             <div>竞买号：{quoteDetail.id}</div>
             <div>
-              竞买方：{quoteDetail.buyer} <Tag>{quoteDetail.kind}</Tag>
+              {PT}：{quoteDetail.buyer} <Tag>{quoteDetail.kind}</Tag>
             </div>
             <div>联系人：{quoteDetail.contact}　联系电话：{quoteDetail.phone}</div>
             <div>报价金额：<b>{money(quoteDetail.amt)}</b></div>

@@ -1,6 +1,6 @@
 ﻿/* =========================================================
-   网上报名须知（供应商侧）——移植 asset-lease-v2/admin/signup-notice.html
-   2026-11-12 用户裁决：仅服务在线公开竞价的报名环节（报价类走报价须知）；
+   网上报名须知（竞租方/竞买方侧）——移植 asset-lease-v2/admin/signup-notice.html
+   2026-11-12 用户裁决：仅服务在线竞价的报名环节（报价类走报价须知）；
    正文与保证金区直接搬用竞拍须知内容（AuctionNoticeBody / AuctionNoticeDeposit），
    标的详情「竞买须知」Tab 同源复用。勾选同意后「同意并继续」进入网上报名-报价页。
    ========================================================= */
@@ -23,7 +23,7 @@ export function SignupNoticePage() {
     return no ? batches.allTargets().find((v) => v.code === no) : undefined;
   }, [sp]);
 
-  /** 时间窗校验：在线公开竞价＝报名窗；未开始 / 已截止均不可进入报名页 */
+  /** 时间窗校验：在线竞价＝报名窗；未开始 / 已截止均不可进入报名页 */
   const win = useMemo(() => {
     if (!ctx) return null;
     const s = new Date(String(ctx.signupStartIso).replace(' ', 'T')).getTime();

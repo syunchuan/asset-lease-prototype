@@ -4,7 +4,7 @@
    V4 单标的化（2026-11-12 用户裁决）：取消项目概念——?no= 标的编号定位单个标的，
    老系统「招标信息」中的项目级字段与各板块内嵌的「包 N / 标的明细」统一收进
    「一、标的信息」板块，投标 / 评标 / 定标板块不再重复罗列标的明细。
-   区块：标的信息 / 投标信息 / 开标信息 / 评标信息 / 定标信息 / 时效信息 / 公示信息
+   区块：标的信息 / 报价信息 / 开标信息 / 评标信息 / 定标信息 / 时效信息 / 公示信息
    入口：标的列表已发布结果公告行的「打印执行证明报告」（新窗口打开）
    数据：全部取自数据总线当前标的（?no=标的编号；缺省 0019 首个标的）
    ========================================================= */
@@ -65,6 +65,7 @@ export function ExecProofReportPage() {
   const p: Batch = list[pIdx] || list[0];
   const v: TargetView = batch.view(trow ? trow.tIdx : 0, pIdx);
   const isLease = v.flowMode === 'lease';
+  const PT = v.terms.party;
 
   const records = v.records;
   const maxAmt = records.length ? Math.max(...records.map((r) => r.amt)) : 0;
@@ -97,9 +98,9 @@ export function ExecProofReportPage() {
               ['标的类别', v.category || '—'],
               ['标的位置', (v.city + ' ' + v.addr).trim() || '—'],
               ['面积', v.area ? v.area + '（㎡）' : '—'],
-              ['租售执行方', v.execOrg],
-              ['执行方经办人', v.contact || '—'],
-              ['租售方', v.lessor],
+              ['受托方', v.execOrg],
+              ['受托方经办人', v.contact || '—'],
+              ['出租方/处置方', v.lessor],
               ['流转方式', v.flowText],
               ['是否经过内部审核', '—'],
               ['审核领导', '—'],
@@ -107,7 +108,7 @@ export function ExecProofReportPage() {
               ['竞价模式', v.bidText],
               ['成交原则', rules.winRule(v.bidMode)],
               ['竞买保证金', v.depositText || '—'],
-              /* 2026-11-25 用户裁决：竞买限价/底价使用 stockLimit（租赁＝最低限价（月租金），处置＝起始限价），评估价不进底价 */
+              /* 2026-11-25 用户裁决：竞买限价/底价使用 stockLimit（租赁＝底价（月租金），处置＝起始限价），评估价不进底价 */
               ['竞买限价（底价）', (isLease ? v.limitRentText : v.priceText) || '—'],
               [isLease ? '租赁时长' : '数量', isLease ? (v.leaseMonths || 0) + ' 个月' : '1（宗）'],
               ['底价合计', money(floorTotal(v))],
@@ -115,8 +116,8 @@ export function ExecProofReportPage() {
           />
         </Panel>
 
-        {/* 二、投标信息 */}
-        <Panel title="二、投标信息">
+        {/* 二、报价信息 */}
+        <Panel title="二、报价信息">
           <Des
             items={[
               ['报名开始时间', signupStart],
@@ -174,7 +175,7 @@ export function ExecProofReportPage() {
           <Des
             cols={1}
             items={[
-              ['招标公示期', (v.pub || '—') + ' ～ ' + signupEnd],
+              ['公告期', (v.pub || '—') + ' ～ ' + signupEnd],
               ['开标耗时', '—'],
               ['评标耗时', '—'],
               ['定标耗时', '—'],
@@ -198,7 +199,7 @@ export function ExecProofReportPage() {
         </Panel>
 
         <div style={{ marginTop: 48, display: 'flex', justifyContent: 'flex-end', fontSize: 13, gap: 60 }}>
-          <span>执行方（盖章）：{p.execOrg}</span>
+          <span>受托方（盖章）：{p.execOrg}</span>
           <span>日期：{'____-__-__'}</span>
         </div>
       </div>

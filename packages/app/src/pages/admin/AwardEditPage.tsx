@@ -3,7 +3,7 @@
    Implements: [REQ-151][C-91] 对齐老前端 awardEdit：
    通知书生成方式（系统生成 / 自行上传）→ 标题 → 履行起始期限（天数）
    → 是否包含部门落款（Switch）＋落款部门 → 落款日期；
-   无「落款单位」输入（落款固定＝执行方）；
+   无「落款单位」输入（落款固定＝受托方）；
    底部「暂存 / 下一步（带必填校验保存并进签章页）/ 取消」。
    ========================================================= */
 
@@ -14,6 +14,7 @@ import { awards, useStoreVersion } from '../../domain';
 import type { AwardRow } from '../../domain';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AwardSteps, dealText, nowStamp } from './award/award-shared';
+import { DateField } from './datetime-fields';
 
 const DEMO_DEPTS = ['办公室', '业务一部', '业务二部', '财务部'];
 
@@ -171,7 +172,7 @@ function AwardEditForm({ row, nav }: { row: AwardRow; nav: ReturnType<typeof use
                 {v.name}
               </div>
               <div>
-                <span style={{ color: 'rgba(0,0,0,.45)' }}>成交竞买方：</span>
+                <span style={{ color: 'rgba(0,0,0,.45)' }}>成交方：</span>
                 {row.winner || '—'}
               </div>
               <div>
@@ -200,7 +201,7 @@ function AwardEditForm({ row, nav }: { row: AwardRow; nav: ReturnType<typeof use
               )}
             </span>
             <span style={{ color: 'rgba(0,0,0,.65)' }}><i style={{ color: '#ff4d4f' }}>*</i> 落款日期：</span>
-            <Input type="date" style={{ width: 200 }} value={signDate} disabled={!editable} onChange={(e) => setSignDate(e.target.value)} />
+            <DateField style={{ width: 200 }} value={signDate} disabled={!editable} onChange={setSignDate} />
           </div>
 
           <div style={{ marginTop: 24, borderTop: '1px solid #f0f0f0', paddingTop: 16, display: 'flex', gap: 8 }}>

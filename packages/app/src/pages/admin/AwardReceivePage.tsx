@@ -1,5 +1,5 @@
 ﻿/* =========================================================
-   领取通知书（独立页，步骤条 step 2＝供应商接收通知书）
+   领取通知书（独立页，步骤条 step 2＝竞租方/竞买方接收通知书）
    Implements: [REQ-154][C-91] 对齐老前端 awardRecive：
    进入页面即自动领取（无确认弹窗），Toast「已自动设置通知书状态为"已领取"」；
    「下载通知书」（签章后文件，无则原始文件）＋ 文书预览 ＋ 取消。
@@ -70,7 +70,7 @@ export function AwardReceivePage() {
               <Button onClick={() => nav('/admin/award-manage')}>取消</Button>
             </div>
             <div style={{ marginTop: 12, color: 'rgba(0,0,0,.45)', fontSize: 12 }}>
-              领取为确认行为，不涉及费用（服务费已在结果公告环节结算）；重复下载内容一致（REQ-104）。
+              领取为确认行为，不涉及费用（服务费已在结果公告环节结算）；重复下载内容一致。
             </div>
           </div>
           <div style={{ width: 480 }}>

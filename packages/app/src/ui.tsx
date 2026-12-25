@@ -3,7 +3,7 @@
    ========================================================= */
 
 import React, { useEffect, useState } from 'react';
-import { Card, Descriptions, Tag, Typography } from 'antd';
+import { Card, Descriptions, Tabs, Tag, Typography } from 'antd';
 import styled from 'styled-components';
 import { pageTitle } from './access';
 
@@ -17,13 +17,15 @@ export function PageWrap({
   title,
   extra,
   children,
+  className,
 }: {
   title?: React.ReactNode;
   extra?: React.ReactNode;
   children: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <PageWrapBox>
+    <PageWrapBox className={className}>
       {(title || extra) && (
         <div
           style={{
@@ -146,7 +148,7 @@ const STATUS_COLOR: Record<string, string> = {
   process: 'processing',
   closed: 'default',
   ended: 'default',
-  /* 业务状态（项目行 / 供应商侧 / 结果类） */
+  /* 业务状态（项目行 / 竞租方/竞买方侧 / 结果类） */
   即将开始: 'orange',
   正在进行: 'processing',
   报名截止: 'default',
@@ -227,6 +229,39 @@ export function Countdown({
       <b>{d > 0 ? d + ' 天 ' : ''}{h} 时 {m} 分 {s} 秒</b>
       <span style={{ marginLeft: 4, color: 'rgba(0,0,0,.45)' }}>{suffix}</span>
     </span>
+  );
+}
+
+/* ---------- 列表待办选项卡（2026-12-25 用户裁决：全部含待办的列表统一用页签式待办并增加「全部」，
+   仅「全部」页签可使用状态筛选） ---------- */
+
+export interface TodoTabItem {
+  key: string;
+  label: string;
+  count?: number;
+  disabled?: boolean;
+}
+
+export function TodoTabs({
+  items,
+  value,
+  onChange,
+}: {
+  items: TodoTabItem[];
+  value: string;
+  onChange: (key: string) => void;
+}) {
+  return (
+    <Tabs
+      className="admin-todo-tabs"
+      activeKey={value}
+      onChange={onChange}
+      items={items.map((t) => ({
+        key: t.key,
+        label: t.count == null ? t.label : `${t.label}（${t.count}）`,
+        disabled: t.disabled,
+      }))}
+    />
   );
 }
 

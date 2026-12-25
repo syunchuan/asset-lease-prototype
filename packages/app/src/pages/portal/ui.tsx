@@ -70,8 +70,8 @@ export function Chips({
           }}
           style={{
             padding: '3px 14px', fontSize: 13, borderRadius: 14, cursor: 'pointer', userSelect: 'none',
-            border: '1px solid ' + (active(o) ? '#1677ff' : '#d9d9d9'),
-            background: active(o) ? '#1677ff' : cat && !active(o) ? '#fff' : 'transparent',
+            border: '1px solid ' + (active(o) ? '#1890ff' : '#d9d9d9'),
+            background: active(o) ? '#1890ff' : cat && !active(o) ? '#fff' : 'transparent',
             color: active(o) ? '#fff' : 'rgba(0,0,0,.65)',
           }}
         >
@@ -107,7 +107,7 @@ export function SelectedBar({
           </a>
         </span>
       ))}
-      <a onClick={onClear} style={{ fontSize: 12, color: '#1677ff' }}>
+      <a onClick={onClear} style={{ fontSize: 12, color: '#1890ff' }}>
         清空全部
       </a>
     </div>
@@ -163,8 +163,12 @@ export function CardPrice({ value, unit }: { value: number | string; unit: strin
    细分类型 key 保留兼容公告详情等仍展示原值的位置。 ---------- */
 const NOTICE_TYPE_STYLES: Record<string, { background: string; color: string }> = {
   租售公告: { background: '#EAF2FE', color: '#3A7BD5' },
-  /* 2026-12-21 C-103：项目级租售公告（随批次发布自动生成） */
+  招租公告: { background: '#EAF2FE', color: '#3A7BD5' },
+  处置公告: { background: '#EAF2FE', color: '#3A7BD5' },
+  /* 2026-12-21 C-103：项目级招租 / 处置公告（随批次发布自动生成） */
   项目租售公告: { background: '#EAF2FE', color: '#3A7BD5' },
+  项目招租公告: { background: '#EAF2FE', color: '#3A7BD5' },
+  项目处置公告: { background: '#EAF2FE', color: '#3A7BD5' },
   公开竞价公告: { background: '#EAF2FE', color: '#3A7BD5' },
   挂牌公告: { background: '#EAF2FE', color: '#3A7BD5' },
   变更公告: { background: '#FFF7E6', color: '#D46B08' },

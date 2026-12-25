@@ -43,9 +43,9 @@ const INITIAL_BACK_ROWS = [
 
 const LOGS = [
   { t: '退款失败', color: ERR, time: '2026-10-14 10:05:12', desc: '失败原因：收款账户信息不一致（户名与账号不匹配），请核对后重试。' },
-  { t: '发起退费', color: OK, time: '2026-10-14 10:05:00', desc: '资格预审未通过，系统按规则自动发起保证金退回。' },
+  { t: '发起退费', color: OK, time: '2026-10-14 10:05:00', desc: '资格审核未通过，系统按规则自动发起保证金退回。' },
   { t: '保证金到账确认', color: OK, time: '2026-10-09 09:35:44', desc: '转账凭证核验通过，保证金 ¥ 20,000.00 已到账。' },
-  { t: '提交缴纳凭证', color: MUTE, time: '2026-10-09 09:31:20', desc: '竞买人在「网上报名-报价」页上传转账凭证。' },
+  { t: '提交缴纳凭证', color: MUTE, time: '2026-10-09 09:31:20', desc: '竞租方/竞买方在「网上报名-报价」页上传转账凭证。' },
 ];
 
 export function GuaranteeDetailPage() {
@@ -77,15 +77,15 @@ export function GuaranteeDetailPage() {
 
       {/* 保证金设置（标的级，REQ-V4-04） */}
       <div style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, padding: 16, marginBottom: 16 }}>
-        <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 12 }}>保证金设置（标的级）</div>
+        <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 12 }}>竞租保证金 / 竞买保证金设置（标的级）</div>
         <Descriptions size="small" column={3} colon>
-          <Descriptions.Item label="保证金方式">保函或转账</Descriptions.Item>
-          <Descriptions.Item label="保证金金额">
+          <Descriptions.Item label="保证金方式">以上全部方式</Descriptions.Item>
+          <Descriptions.Item label="竞租保证金 / 竞买保证金金额">
             <span style={{ fontFamily: 'DIN Alternate, Arial, sans-serif', fontWeight: 600 }}>¥ 20,000.00</span>
           </Descriptions.Item>
           <Descriptions.Item label="缴纳时限">报名截止后 2 个工作日内</Descriptions.Item>
           <Descriptions.Item label="是否允许电子保函">是</Descriptions.Item>
-          <Descriptions.Item label="收款方">重庆渝小蜂科技有限公司（租售方）</Descriptions.Item>
+          <Descriptions.Item label="收款方">重庆渝小蜂科技有限公司（出租方/处置方）</Descriptions.Item>
           <Descriptions.Item label="开户行 / 账号">建行重庆渝中支行 / 5000 **** 0000</Descriptions.Item>
         </Descriptions>
       </div>

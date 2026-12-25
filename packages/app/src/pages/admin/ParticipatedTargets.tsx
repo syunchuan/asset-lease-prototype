@@ -1,13 +1,13 @@
 ﻿/* =========================================================
-   已参与标的（供应商侧）——移植 asset-lease-v2/admin/participated-targets.html
+   已参与标的（竞租方/竞买方侧）——移植 asset-lease-v2/admin/participated-targets.html
    行数据从 domain 总线派生（编号 / 项目 / 标的 / 时间窗与门户端同源，
-   跳转以 ?p=&i= 精确命中对应标的）；「我的参与状态」为供应商侧演示轮换，
+   跳转以 ?p=&i= 精确命中对应标的）；「我的参与状态」为竞租方/竞买方侧演示轮换，
    已结束行取真实 ended 阶段标的用于「查看结果公告」。
    待办筛选（6 项，带数量统计，点击真实联动查询条件与列表，REQ-147 / AC-61）
    + 撤回二次确认 + 响应澄清弹窗（REQ-149D：澄清附件必传校验 / 截止校验 / 提交后列表刷新）
    + 待澄清演示数据（REQ-67C 评审澄清，仅挂在待评审标的行）+ 租售结果抽屉
-   + 报名 / 报价明细抽屉（2026-11-12 用户裁决：统一使用抽屉，对齐采购人端明细形态；
-     竞买方视角只看自己，「我」＝最高价记录，同「租售结果」抽屉口径；
+   + 报名 / 报价明细抽屉（2026-11-12 用户裁决：统一使用抽屉，对齐出租方/处置方端明细形态；
+     竞租方/竞买方视角只看自己，「我」＝最高价记录，同「租售结果」抽屉口径；
      凡已报名的行都出「查看报名明细」、已报价的行都出「查看报价明细」）。
    ========================================================= */
 
@@ -15,7 +15,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Drawer, Input, Modal, Select, Table, Tag, Upload, message } from 'antd';
 import type { UploadFile } from 'antd/es/upload/interface';
 import { useNavigate } from 'react-router-dom';
-import { PageWrap } from '../../ui';
+import { PageWrap, TodoTabs } from '../../ui';
 import { go, openTab } from '../../nav';
 import { batches } from '../../domain';
 import type { TargetView } from '../../domain';
@@ -40,7 +40,7 @@ type PartState =
 
 type PartRow = TargetView & { gIdx: number; tIdx: number; state: PartState; clarifyPending?: boolean; clarifyDemo?: ClarifyDemo };
 
-/** 澄清邀请演示数据（REQ-67C：执行方评审阶段发起 → 竞买方响应，发起时间/截止时间按演示时钟派生） */
+/** 澄清邀请演示数据（REQ-67C：受托方评审阶段发起 → 竞租方/竞买方响应，发起时间/截止时间按演示时钟派生） */
 interface ClarifyDemo {
   reason: string;
   startedAt: string;
@@ -63,7 +63,7 @@ function short(s: string): string {
   return (s || '').replace('T', ' ').slice(5, 16);
 }
 
-/** 演示轮换：进行中标的按序分配供应商参与状态（domain 不承载供应商侧状态） */
+/** 演示轮换：进行中标的按序分配竞租方/竞买方参与状态（domain 不承载竞租方/竞买方侧状态） */
 const LIVE_STATES: PartState[] = ['报名审核中', '报名审核未通过', '已报名', '已报价', '等待参与竞价'];
 
 /** 状态 → 操作列（v2 各状态行的操作集合；存在待响应澄清邀请时追加「响应澄清」，REQ-149A ⑫）
@@ -75,7 +75,7 @@ function opsOf(r: PartRow): string[] {
     case '报名审核未通过':
       return ['补充资料，重新报名', '查看报名明细'];
     case '已报名':
-      return r.bidText === '在线公开竞价' ? ['查看报名明细', '撤回报名'] : ['首轮报价', '查看报名明细', '撤回报名'];
+      return r.bidText === '在线竞价' ? ['查看报名明细', '撤回报名'] : ['首轮报价', '查看报名明细', '撤回报名'];
     case '已报价': {
       // 澄清仅发生在报价截止后的评审环节，此时不可再修改 / 撤回报价（2026-11-11 用户裁决）
       if (r.clarifyPending) return ['查看报名明细', '查看报价明细', '响应澄清'];
@@ -98,7 +98,7 @@ function buildRows(): PartRow[] {
   const rows: PartRow[] = live.slice(0, 5).map((v, i) => ({ ...v, state: LIVE_STATES[i % LIVE_STATES.length] }));
   if (ended.length) rows.push({ ...ended[0], state: '已参与竞价' });
   // 待澄清演示：挂在「报价已截止 · 待评审」的标的上（评审环节中的澄清邀请，REQ-67C）。
-  // 执行方仅在评审阶段发起澄清，竞买方仅在此阶段可响应（2026-11-11 用户裁决），
+  // 受托方仅在评审阶段发起澄清，竞租方/竞买方仅在此阶段可响应（2026-11-11 用户裁决），
   // 项目状态显示为「待评审」而非「报名报价中」。
   const fmt = (d: Date) => {
     const p = (n: number) => String(n).padStart(2, '0');
@@ -125,14 +125,15 @@ function buildRows(): PartRow[] {
 const INITIAL_ROWS: PartRow[] = buildRows();
 
 /* 待办项（v2 todoGroup + mapState：待报名/待报价→已报名，待竞价→等待参与竞价，待审核→报名审核中，待澄清/已结束→全部）
-   数量按行真实统计（REQ-147 带数量统计 / AC-61 点击后条数与计数一致） */
-const TODOS: { name: string; state: string }[] = [
-  { name: '待报名', state: '已报名' },
-  { name: '待报价', state: '已报名' },
-  { name: '待竞价', state: '等待参与竞价' },
-  { name: '待审核', state: '报名审核中' },
-  { name: '待澄清', state: '全部' },
-  { name: '已结束', state: '全部' },
+   数量按行真实统计（REQ-147 带数量统计 / AC-61 点击后条数与计数一致）；
+   2026-12-25 用户裁决：改为选项卡式并增加「全部」，仅「全部」页签可使用「我的参与状态」筛选 */
+const TODOS: { name: string }[] = [
+  { name: '待报名' },
+  { name: '待报价' },
+  { name: '待竞价' },
+  { name: '待审核' },
+  { name: '待澄清' },
+  { name: '已结束' },
 ];
 
 /** 报价/竞价时间窗是否已开始且未结束 */
@@ -210,9 +211,9 @@ export function ParticipatedTargetsPage() {
   const [refreshAt, setRefreshAt] = useState('刚刚');
   const secRef = useRef(0);
 
-  const [todo, setTodo] = useState<string | null>(null);
+  const [todo, setTodo] = useState('全部');
   const [stateSel, setStateSel] = useState('全部');
-  /* REQ-V4-12：竞买方侧去「项目名称」字段 */
+  /* REQ-V4-12：竞租方/竞买方侧去「项目名称」字段 */
   const EMPTY = { state: '全部', no: '', target: '', area: '' };
   const [kw, setKw] = useState({ no: '', project: '', target: '', area: '' });
   const [applied, setApplied] = useState(EMPTY);
@@ -243,24 +244,21 @@ export function ParticipatedTargetsPage() {
     return () => clearInterval(timer);
   }, []);
 
+  const isAllTodo = todo === '全部';
   const filtered = rows.filter(
     (r) =>
-      (applied.state === '全部' || r.state === (applied.state as PartState)) &&
-      (!todo || todoPred(todo, r)) &&
+      (isAllTodo ? applied.state === '全部' || r.state === (applied.state as PartState) : todoPred(todo, r)) &&
       (!applied.no || r.code.includes(applied.no)) &&
       (!applied.target || r.name.includes(applied.target)) &&
       (!applied.area || (r.city + ' / 重庆市').includes(applied.area)),
   );
 
-  /* 点击待办：写入对应参与状态筛选（查询条件动态变更）并清空冲突筛选字段，列表按待办口径真实过滤（REQ-147） */
-  const pickTodo = (name: string, count: number) => {
-    if (count === 0) return;
-    const next = todo === name ? null : name;
-    setTodo(next);
-    const st = next ? TODOS.find((t) => t.name === next)?.state || '全部' : '全部';
-    setStateSel(st);
+  /* 切换待办页签：仅「全部」页签允许按我的参与状态筛选；其余页签清空状态/关键字并固定按待办口径过滤（REQ-147） */
+  const pickTodo = (name: string) => {
+    setTodo(name);
+    setStateSel('全部');
     setKw({ no: '', project: '', target: '', area: '' });
-    setApplied(next ? { ...EMPTY, state: st } : { ...kw, state: '全部' });
+    setApplied(EMPTY);
   };
 
   const openTarget = (r: PartRow) => openTab('/portal/target-detail?p=' + r.gIdx + '&i=' + r.tIdx);
@@ -301,7 +299,7 @@ export function ParticipatedTargetsPage() {
 
   const endedRow = rows.find((r) => r.state === '已参与竞价');
 
-  /* 明细抽屉数据（供应商视角只看自己）：
+  /* 明细抽屉数据（竞租方/竞买方视角只看自己）：
      「我」＝该标的最高价记录（quoteBuyers 排序后第 1 名，同「租售结果」抽屉口径）；
      报名取名单中与「我」对应单位，演示名单与报价名单不同池、未命中时取名单第 1 条；
      审核状态随「我的参与状态」行状态派生（演示名单自带状态与行状态可能不一致）。 */
@@ -326,9 +324,10 @@ export function ParticipatedTargetsPage() {
   return (
     <PageWrap
       title="已参与标的"
+      className="admin-list-page"
       extra={
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <span style={{ fontSize: 13, color: 'rgba(0,0,0,.45)' }}>
+          <span style={{ fontSize: 13, color: '#8c8c8c' }}>
             <span
               style={{
                 display: 'inline-block', width: 8, height: 8, borderRadius: 4,
@@ -349,27 +348,23 @@ export function ParticipatedTargetsPage() {
         </div>
       }
     >
-      <div style={{ fontSize: 13, color: 'rgba(0,0,0,.45)', marginBottom: 12 }}>
+      <div style={{ fontSize: 13, color: '#8c8c8c', marginBottom: 12 }}>
         仅展示本账号已报名或已报价的标的（含已结束项目），按报名/报价时间倒序
       </div>
 
-      {/* 待办筛选（带数量统计；数量为 0 时置灰不可点；重复点击已选中项 = 取消，REQ-147） */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-        {TODOS.map((t) => {
-          const count = rows.filter((r) => todoPred(t.name, r)).length;
-          const dim = count === 0 && todo !== t.name;
-          return (
-            <Tag.CheckableTag
-              key={t.name}
-              checked={todo === t.name}
-              onChange={() => pickTodo(t.name, count)}
-              style={dim ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
-            >
-              {t.name}（{count}）
-            </Tag.CheckableTag>
-          );
-        })}
-      </div>
+      {/* 待办选项卡（2026-12-25 用户裁决：选项卡式并增加「全部」，仅「全部」页签可使用状态筛选；
+          带数量统计；数量为 0 时置灰不可点） */}
+      <TodoTabs
+        value={todo}
+        onChange={pickTodo}
+        items={[
+          { key: '全部', label: '全部', count: rows.length },
+          ...TODOS.map((t) => {
+            const count = rows.filter((r) => todoPred(t.name, r)).length;
+            return { key: t.name, label: t.name, count, disabled: count === 0 };
+          }),
+        ]}
+      />
 
       {/* 筛选区 */}
       <div
@@ -379,27 +374,27 @@ export function ParticipatedTargetsPage() {
         }}
       >
         <div>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>标的编号</div>
+          <div style={{ fontSize: 14, color: '#262626', marginBottom: 4 }}>标的编号</div>
           <Input placeholder="如 XJZC-2026" value={kw.no} onChange={(e) => setKw({ ...kw, no: e.target.value })} />
         </div>
         <div>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>标的名称</div>
+          <div style={{ fontSize: 14, color: '#262626', marginBottom: 4 }}>标的名称</div>
           <Input placeholder="如 沿街商铺" value={kw.target} onChange={(e) => setKw({ ...kw, target: e.target.value })} />
         </div>
         <div>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>标的所在地</div>
+          <div style={{ fontSize: 14, color: '#262626', marginBottom: 4 }}>标的所在地</div>
           <Input placeholder="省 / 市 / 区" value={kw.area} onChange={(e) => setKw({ ...kw, area: e.target.value })} />
         </div>
         <div>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>竞价模式</div>
+          <div style={{ fontSize: 14, color: '#262626', marginBottom: 4 }}>竞价模式</div>
           <Select
             style={{ width: '100%' }}
             defaultValue="全部"
-            options={['全部', '一次性报价', '在线公开竞价'].map((s) => ({ value: s, label: s }))}
+            options={['全部', '一次报价（价高者得）', '一次报价（综合评审）', '在线竞价'].map((s) => ({ value: s, label: s }))}
           />
         </div>
         <div>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>流转方式</div>
+          <div style={{ fontSize: 14, color: '#262626', marginBottom: 4 }}>流转方式</div>
           <Select
             style={{ width: '100%' }}
             defaultValue="全部"
@@ -407,21 +402,20 @@ export function ParticipatedTargetsPage() {
           />
         </div>
         <div>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>公告发布时间</div>
+          <div style={{ fontSize: 14, color: '#262626', marginBottom: 4 }}>公告发布时间</div>
           <Input placeholder="日期区间" />
         </div>
-        <div>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>我的参与状态</div>
-          <Select
-            style={{ width: '100%' }}
-            value={stateSel}
-            onChange={(v) => {
-              setStateSel(v);
-              setTodo(null);
-            }}
-            options={STATE_OPTIONS.map((s) => ({ value: s, label: s }))}
-          />
-        </div>
+        {todo === '全部' && (
+          <div>
+            <div style={{ fontSize: 14, color: '#262626', marginBottom: 4 }}>我的参与状态</div>
+            <Select
+              style={{ width: '100%' }}
+              value={stateSel}
+              onChange={(v) => setStateSel(v)}
+              options={STATE_OPTIONS.map((s) => ({ value: s, label: s }))}
+            />
+          </div>
+        )}
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', gridColumn: 'span 4' }}>
           <Button type="primary" onClick={() => setApplied({ ...kw, state: stateSel })}>
             查询
@@ -429,7 +423,7 @@ export function ParticipatedTargetsPage() {
           <Button
             onClick={() => {
               setStateSel('全部');
-              setTodo(null);
+              setTodo('全部');
               setKw({ no: '', project: '', target: '', area: '' });
               setApplied(EMPTY);
             }}
@@ -439,7 +433,7 @@ export function ParticipatedTargetsPage() {
         </div>
       </div>
 
-      <div style={{ fontSize: 14, marginBottom: 12 }}>
+      <div style={{ fontSize: 13, color: '#8c8c8c', marginBottom: 12 }}>
         共 <b>{rows.length}</b> 条已参与标的
       </div>
 
@@ -472,7 +466,7 @@ export function ParticipatedTargetsPage() {
                   <br />
                   {r.auctionSubMode === 'countdown'
                     ? '竞价时长 ' + r.quoteHours + ' 小时 ' + r.quoteMinutes + ' 分钟'
-                    : (r.bidText === '在线公开竞价' ? '竞价 ' : '报价 ') + short(r.start) + ' ~ ' + short(r.end)}
+                    : (r.bidText === '在线竞价' ? '竞价 ' : '报价 ') + short(r.start) + ' ~ ' + short(r.end)}
                 </span>
               ),
             },
@@ -484,11 +478,11 @@ export function ParticipatedTargetsPage() {
                 const ok = r.phase === 'ended' && !review;
                 const text = review ? r.rawStatusText : ok ? '已结束' : '报名报价中';
                 return (
-                  <span style={{ color: ok ? '#52c41a' : '#1677ff', fontSize: 13 }}>
+                  <span style={{ color: ok ? '#52c41a' : '#1890ff', fontSize: 13 }}>
                     <span
                       style={{
                         display: 'inline-block', width: 6, height: 6, borderRadius: 3,
-                        background: ok ? '#52c41a' : '#1677ff', marginRight: 6,
+                        background: ok ? '#52c41a' : '#1890ff', marginRight: 6,
                       }}
                     />
                     {text}
@@ -515,7 +509,7 @@ export function ParticipatedTargetsPage() {
             },
           ]}
         />
-        <div style={{ marginTop: 12, fontSize: 13, color: 'rgba(0,0,0,.45)' }}>
+        <div style={{ marginTop: 12, fontSize: 13, color: '#8c8c8c' }}>
           共 {filtered.length} 条 · 每页 10 条
         </div>
       </div>
@@ -572,7 +566,7 @@ export function ParticipatedTargetsPage() {
           // 提交 → 固化响应记录、列表刷新（待澄清计数与「响应澄清」入口同步消失）
           setRows((list) => list.map((x) => (x.code === clarifyRow.code ? { ...x, clarifyPending: false } : x)));
           setClarifyRow(null);
-          message.success('澄清响应已提交，已通知执行方');
+          message.success('澄清响应已提交，已通知受托方');
         }}
         okText="提交响应"
         cancelText="取消"
@@ -651,7 +645,7 @@ export function ParticipatedTargetsPage() {
             成交金额：{endedRow && endedRow.records.length ? '¥ ' + Math.max(...endedRow.records.map((r) => r.amt)).toLocaleString('zh-CN', { minimumFractionDigits: 2 }) + endedRow.recordUnit : '—'}
           </div>
           <div>成交时间：2026-10-12 10:42:18</div>
-          <div>优先权人成交：<Tag color="orange">是（优先权人）</Tag></div>
+          <div>原承租人成交：<Tag color="orange">是（原承租人）</Tag></div>
         </div>
         <div style={{ borderTop: '1px solid #f0f0f0', margin: '16px 0' }} />
         <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 12 }}>我的参与信息</div>
@@ -746,15 +740,15 @@ export function ParticipatedTargetsPage() {
                   />
                   <div style={{ marginTop: 16 }}>
                     <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 6 }}>
-                      竞买方资格文件附件（材料名称 · 文件名）
+                      竞租方/竞买方资格文件附件（材料名称 · 文件名）
                     </div>
-                    <MaterialBar kind={myBuyer.kind} files={myBuyer.requalFiles} empty="执行方无竞买方必传资格要求" />
+                    <MaterialBar kind={myBuyer.kind} files={myBuyer.requalFiles} empty="受托方无竞租方/竞买方必传资格要求" />
                   </div>
                   <div style={{ marginTop: 16 }}>
-                    <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 6 }}>投标（响应）文件</div>
+                    <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 6 }}>响应文件</div>
                     <FileBar
                       files={myBuyer.responseFiles}
-                      empty={detail.row.responseRequired ? '暂无附件' : '执行方无响应文件要求'}
+                      empty={detail.row.responseRequired ? '暂无附件' : '受托方无响应文件要求'}
                     />
                   </div>
                   {myBuyer.bids.length > 1 && (

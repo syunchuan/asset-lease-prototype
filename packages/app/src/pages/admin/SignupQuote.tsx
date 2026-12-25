@@ -1,5 +1,5 @@
 /* =========================================================
-   网上报名-报价（供应商侧）——移植 asset-lease-v2/admin/signup-quote.html
+   网上报名-报价（竞租方/竞买方侧）——移植 asset-lease-v2/admin/signup-quote.html
    报名与报价在同一页面完成（不分步）；竞价模式 / 保证金方式切换演示，
    电子保函「开具中」阻断提交（REQ-109）。
    ========================================================= */
@@ -23,17 +23,17 @@ const fmtSize = (n: number) =>
 type Mode = 'once' | 'score' | 'auction';
 type Deposit = 'transfer' | 'bond' | 'mixed' | 'none';
 
-const MODE_NAME: Record<Mode, string> = { once: '一次性报价', score: '一次性报价（评分最高成交）', auction: '在线公开竞价' };
+const MODE_NAME: Record<Mode, string> = { once: '一次报价（价高者得）', score: '一次报价（综合评审）', auction: '在线竞价' };
 const MODE_TIP: Record<Mode, string> = {
-  once: '一次性报价：需填写报价金额并上传响应文件',
-  score: '一次性报价（评分最高成交）：需填写报价金额、上传响应文件与评分材料',
-  auction: '在线公开竞价：本次仅提交报名，竞价在竞拍平台完成',
+  once: '一次报价（价高者得）：需填写报价金额并上传响应文件',
+  score: '一次报价（综合评审）：需填写报价金额、上传响应文件与评分材料',
+  auction: '在线竞价：本次仅提交报名，竞价在竞拍平台完成',
 };
 const DEPOSIT_OPTIONS: { value: Deposit; label: string }[] = [
-  { value: 'transfer', label: '保证金方式：转账' },
-  { value: 'bond', label: '保证金方式：电子保函' },
-  { value: 'mixed', label: '保证金方式：保函或转账' },
-  { value: 'none', label: '保证金方式：无保证金' },
+  { value: 'transfer', label: '缴纳方式：转账' },
+  { value: 'bond', label: '缴纳方式：电子保函' },
+  { value: 'mixed', label: '缴纳方式：以上全部方式' },
+  { value: 'none', label: '无需缴纳保证金' },
 ];
 
 const Lbl = ({ req, children }: { req?: boolean; children: React.ReactNode }) => (
@@ -56,7 +56,7 @@ export function SignupQuotePage() {
     return no ? batches.allTargets().find((v) => v.code === no) : undefined;
   }, [sp]);
 
-  /** 时间窗校验：在线公开竞价＝报名窗，一次性报价/综合评分＝报价窗；窗外禁提交 */
+  /** 时间窗校验：在线竞价＝报名窗，一次报价/综合评审＝报价窗；窗外禁提交 */
   const win = useMemo(() => {
     if (!ctx) return null;
     const s = new Date(String(ctx.hasSignup ? ctx.signupStartIso : ctx.startIso).replace(' ', 'T')).getTime();
@@ -68,14 +68,14 @@ export function SignupQuotePage() {
   const winLabel = ctx?.hasSignup ? '报名' : '报价';
   const winStartText = ctx ? String(ctx.hasSignup ? ctx.signupStartIso : ctx.startIso).replace('T', ' ') : '';
   const [mode, setMode] = useState<Mode>(() =>
-    ctx?.bidText === '在线公开竞价' ? 'auction' : ctx?.winRuleVal === 'score' ? 'score' : 'once',
+    ctx?.bidText === '在线竞价' ? 'auction' : ctx?.winRuleVal === 'score' ? 'score' : 'once',
   );
   const [dep, setDep] = useState<Deposit>('transfer');
   /** 保函最近一次查询时间（「刷新状态」真实更新） */
   const [bondAt, setBondAt] = useState('');
   /** 附件在线预览（文件名） */
   const [previewName, setPreviewName] = useState<string | null>(null);
-  /** 资质附件：按材料项上传（材料名称 → 文件），文件名由竞买方自命名，含义以材料项为准（C-93） */
+  /** 资质附件：按材料项上传（材料名称 → 文件），文件名由竞租方/竞买方自命名，含义以材料项为准（C-93） */
   const [reqFiles, setReqFiles] = useState<Record<string, { name: string; size: string }>>({
     '营业执照（副本）': { name: '营业执照（副本）.pdf', size: '1.2 MB' },
     法定代表人身份证明: { name: '法定代表人身份证明.pdf', size: '680 KB' },
@@ -89,7 +89,7 @@ export function SignupQuotePage() {
   ]);
   const addRespFile = (file: File) => setRespFiles((m) => [...m, { name: file.name, size: fmtSize(file.size) }]);
   const removeRespFile = (name: string) => setRespFiles((m) => m.filter((f) => f.name !== name));
-  /** 响应文件是否必传：取标的级配置（综合评分强制必传）；无上下文时按竞价模式兜底 */
+  /** 响应文件是否必传：取标的级配置（综合评审强制必传）；无上下文时按竞价模式兜底 */
   const respReq = ctx ? ctx.responseRequired : mode !== 'auction';
 
   const showTransfer = dep === 'transfer' || dep === 'mixed';
@@ -115,7 +115,7 @@ export function SignupQuotePage() {
       return;
     }
     if (respReq && respFiles.length === 0) {
-      message.error('本项目要求上传响应文件，未上传不可提交报名');
+      message.error('本标的要求上传响应文件，未上传不可提交报名');
       return;
     }
     message.success('报名提交成功（如余额不足将触发服务费预支付）');
@@ -178,7 +178,7 @@ export function SignupQuotePage() {
             ctx
               ? ctx.auctionSubMode === 'countdown'
                 ? '竞价时长 ' + ctx.quoteHours + ' 小时 ' + ctx.quoteMinutes + ' 分钟 · 延时周期 ' + ctx.delayCycle + ' 分钟'
-                : (ctx.bidText === '在线公开竞价' ? '竞价 ' : '报价 ') + short(ctx.start) + ' ~ ' + short(ctx.end)
+                : (ctx.bidText === '在线竞价' ? '竞价 ' : '报价 ') + short(ctx.start) + ' ~ ' + short(ctx.end)
               : mode === 'auction'
                 ? '竞价 2026-10-16 09:00 ~ 11:00'
                 : '2026-10-15 17:00:00',
@@ -217,8 +217,8 @@ export function SignupQuotePage() {
         <div style={{ marginBottom: 12 }}>
           <Lbl req>资质附件</Lbl>
           <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', margin: '0 0 8px' }}>
-            按项目资质要求清单逐项上传（材料项名称由项目配置下发，与文件名无关）；带 <b>必传</b>{' '}
-            标记的材料项缺失将被拒绝提交（REQ-45）；附件支持在线预览，不支持在线编辑。
+            按标的资质要求清单逐项上传（材料项名称由标的配置下发，与文件名无关）；带 <b>必传</b>{' '}
+            标记的材料项缺失将被拒绝提交；附件支持在线预览，不支持在线编辑。
           </div>
           {SIGNUP_REQUIRE_ITEMS.机构.map((it) => {
             const file = reqFiles[it.label];
@@ -285,7 +285,7 @@ export function SignupQuotePage() {
             showIcon
             message={
               <span>
-                在线公开竞价模式下，本次仅提交<b>报名</b>；报名审核通过后于竞价开始时间进入竞拍平台报价。
+                在线竞价模式下，本次仅提交<b>报名</b>；报名审核通过后于竞价开始时间进入竞拍平台报价。
                 <br />
                 竞价开始：2026-10-16 09:00:00　|　竞价结束：2026-10-16 11:00:00（不设自动延期）
               </span>
@@ -303,15 +303,15 @@ export function SignupQuotePage() {
                   }
                 />
                 <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 4 }}>
-                  报价金额加密存储（REQ-54）；提交后在报价截止前可修改或撤回。
+                  提交后在报价截止前可修改或撤回。
                 </div>
               </div>
               <div style={{ marginBottom: 12 }}>
                 <Lbl req={respReq}>响应文件{respReq ? '' : '（选传）'}</Lbl>
                 <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 6 }}>
                   {respReq
-                    ? '与资质附件分开上传（可多份），本项目要求必须上传；格式不限，单文件 ≤50MB。'
-                    : '与资质附件分开上传（可多份），本项目未要求必须上传；格式不限，单文件 ≤50MB。'}
+                    ? '与资质附件分开上传（可多份），本标的必须上传；格式不限，单文件 ≤50MB。'
+                    : '与资质附件分开上传（可多份），本标的未要求必须上传；格式不限，单文件 ≤50MB。'}
                 </div>
                 {respFiles.map((f) => (
                   <div
@@ -382,7 +382,7 @@ export function SignupQuotePage() {
               <Descriptions.Item label="开户行">中国建设银行重庆渝中支行</Descriptions.Item>
               <Descriptions.Item label="账户名">重庆渝小蜂科技有限公司</Descriptions.Item>
               <Descriptions.Item label="银行账号">5000 1234 5678 9000 0000</Descriptions.Item>
-              <Descriptions.Item label="保证金金额">
+              <Descriptions.Item label="竞租保证金 / 竞买保证金金额">
                 <Money>{ctx ? ctx.depositText + '.00' : '—'}</Money>
               </Descriptions.Item>
               <Descriptions.Item label="缴纳时限">报名截止后 2 个工作日内</Descriptions.Item>
@@ -398,7 +398,7 @@ export function SignupQuotePage() {
               style={{ marginBottom: 16 }}
               message={
                 <span>
-                  电子保函<b>开具中</b>不允许提交报名；已成功开具后<b>不支持切换为转账</b>（REQ-109）。
+                  电子保函<b>开具中</b>不允许提交报名；已成功开具后<b>不支持切换为转账</b>。
                 </span>
               }
             />
@@ -430,7 +430,7 @@ export function SignupQuotePage() {
 
         {showNone && (
           <div style={{ textAlign: 'center', color: 'rgba(0,0,0,.45)', padding: '24px 0', fontSize: 13 }}>
-            本项目未设置保证金，无需上传凭证或办理保函。
+            本标的未设置保证金，无需上传凭证或办理保函。
           </div>
         )}
       </Section>

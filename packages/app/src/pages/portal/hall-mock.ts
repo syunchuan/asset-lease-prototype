@@ -18,4 +18,4 @@ export const HALL_MOCK =
   '<tr><td style="padding:10px 12px;border-top:1px solid #1E2B3D">J-0091</td><td style="padding:10px 12px;border-top:1px solid #1E2B3D">¥ 190,000.00</td><td style="padding:10px 12px;border-top:1px solid #1E2B3D">10:09:31</td></tr>' +
   '<tr><td style="padding:10px 12px;border-top:1px solid #1E2B3D">J-0048</td><td style="padding:10px 12px;border-top:1px solid #1E2B3D">¥ 184,000.00</td><td style="padding:10px 12px;border-top:1px solid #1E2B3D">09:58:12</td></tr>' +
   '</tbody></table>' +
-  '<div style="font-size:12px;color:#8FA3BD;margin-top:16px">说明：竞拍记录对外仅展示竞买号、报价金额与出价时间，不展示竞买方名称。</div></div>';
+  '<div style="font-size:12px;color:#8FA3BD;margin-top:16px">说明：竞拍记录对外仅展示竞买号、报价金额与出价时间，不展示竞租方/竞买方名称。</div></div>';

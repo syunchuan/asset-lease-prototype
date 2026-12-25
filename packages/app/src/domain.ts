@@ -3,7 +3,7 @@
    ---------------------------------------------------------
    V4 核心变化（docs/需求文档-V4.md）：**取消「项目」概念，全部流程以「标的」为单位**。
    存储单元重定义为「发布批次」Batch：同一次「发布租售公告」动作中的一批标的共享一个
-   项目编号 groupNo（FZ-2026-xxx），批次上只承载公共信息（收付款账户 / 联系人 / 租售方 /
+   项目编号 groupNo（FZ-2026-xxx），批次上只承载公共信息（收付款账户 / 联系人 / 出租方/处置方 /
    代理机构），存储时等价于复制进每个标的（D-7：实现期可单独建表存同批次公共数据、
    通过批次号关联）。公告（挂牌 / 变更 / 结果）均为标的级：公告名称 noticeName 默认＝
    标的名称（REQ-V4-03），公告类型 noticeType 挂在标的上。
@@ -14,8 +14,8 @@
      ③ 视图层 = view(gIdx, tIdx)：下游页面直接消费的展示字段
 
    时间口径（REQ-25 ④）：
-     · 在线公开竞价 → signupStart / signupEnd / auctionStart / auctionEnd
-     · 一次性报价 / 综合评分 → quoteStart / quoteEnd（无报名与预审环节）
+     · 在线竞价 → signupStart / signupEnd / auctionStart / auctionEnd
+     · 一次报价 / 综合评审 → quoteStart / quoteEnd（无报名与预审环节）
    阶段不落库，一律由时间推导（rules.phaseOf），改时间即可改变演示态。
 
    存储与协议采购原型一致：localStorage + useSyncExternalStore 订阅。
@@ -26,9 +26,9 @@ import { useSyncExternalStore } from 'react';
 /* ---------- 类型 ---------- */
 
 export type FlowMode = 'lease' | 'dispose';
-/** 竞价方式两值（D-19，2026-11-19：综合评分并入一次性报价·评分最高成交） */
+/** 竞价方式两值（D-19，2026-11-19：综合评审并入一次报价·评分最高成交） */
 export type BidMode = 'one-time' | 'auction';
-/** 一次性报价的成交方式：报价最高 / 评分最高（评分最高＝原综合评分口径） */
+/** 一次报价的成交方式：报价最高 / 评分最高（评分最高＝原综合评审口径） */
 export type WinRule = 'price' | 'score';
 export type AuctionSubMode = 'standard' | 'countdown';
 export type TargetStatus = 'wait' | 'process' | 'ended';
@@ -81,6 +81,8 @@ export interface Target {
   escalationCycle: string;
   escalationRate: string;
   depositWay: string;
+  /** 是否缴纳竞租 / 竞买保证金（2026-12-25 用户裁决 Q6；缺省＝缴纳） */
+  depositRequired?: boolean;
   buyerType: string;
   quals: string[];
   bidRequirements: string;
@@ -88,7 +90,7 @@ export interface Target {
   responseNote: string;
   priorityRight: boolean;
   priorityTenant: string;
-  /* 优先权人在库 / 不在库（2026-11-23 C-97：REQ-18D ①），默认在库 */
+  /* 原承租人在库 / 不在库（2026-11-23 C-97：REQ-18D ①），默认在库 */
   priorityInLibrary: boolean;
   /* 不在库时的证件号（统一社会信用代码 / 身份证号） */
   priorityTenantCert: string;
@@ -114,14 +116,14 @@ export interface Target {
   regDuration?: number;
   quoteHours?: number;
   quoteMinutes?: number;
-  /** 倒计时竞价（长期挂网）资格预审时长（小时，发布页默认 24，2026-11-26 用户裁决新增） */
+  /** 倒计时竞价（长期挂网）资格审核时长（小时，发布页默认 24，2026-11-26 用户裁决新增） */
   auditDuration?: number;
   /** 延时周期（分钟，发布页默认 5，2026-11-26 用户裁决新增；竞价截止时点以延时时间为最终结束时间） */
   delayCycle?: number;
   quoteTimeMode?: 'pub_notice' | 'specified_time';
   signupStartMode?: string;
   signupAuditEnd?: string;
-  /** 一次性报价成交方式（D-19）：报价最高 / 评分最高；在线公开竞价恒为报价最高 */
+  /** 一次报价成交方式（D-19）：报价最高 / 评分最高；在线竞价恒为报价最高 */
   winRule?: WinRule;
   /** 保证金账户（D-17：整体下沉标的信息，逐标的设置） */
   depositBank?: string;
@@ -129,7 +131,7 @@ export interface Target {
   depositAccountNo?: string;
   /** D-20 复制建议修改标记：复制标的后须重点核对处（name/area/address/imgs/desc/attaches/deposit），修改后清除 */
   copyFlags?: string[];
-  /** 2026-12-21 C-100：一次性报价是否启用自动延期（默认否；仅一次性报价可配置） */
+  /** 2026-12-21 C-100：一次报价是否启用自动延期（默认否；仅一次报价可配置） */
   autoDelay?: boolean;
   /** 2026-12-21 C-100：自动延期时间（天，正整数、无上限；启用时必填） */
   delayTimeValue?: number | string;
@@ -144,17 +146,41 @@ export interface Target {
  * 询价/公开竞价/挂牌 → 租售公告；延期/补遗/取消/作废 → 变更公告；成交/结果 → 结果公告。
  * 仅用于门户展示与筛选，不改变标的存储的 noticeType（view() 的结果公告判定仍用存储原值）。
  */
-export function noticeGroup(type: string | null | undefined): string {
+export function noticeGroup(type: string | null | undefined, flowMode?: FlowMode): string {
   const t = String(type || '');
   if (t === '结果公告' || t === '成交公告') return '结果公告';
   if (t === '变更公告' || t === '延期公告' || t === '补遗公告' || t === '取消公告' || t === '作废公告') return '变更公告';
-  return '租售公告';
+  return flowMode === 'lease' ? '招租公告' : '处置公告';
+}
+
+/** 按流转方式切换的主体 / 公告术语（2026-12-25 用户裁决 Q1：租赁＝出租方 / 受托方 / 竞租方 / 成交方 / 公开招租；处置＝处置方 / 受托方 / 竞买方 / 成交方 / 公开处置；文件＝租售文件） */
+export function flowTerms(flow: FlowMode) {
+  const lease = flow === 'lease';
+  return {
+    lease,
+    lessor: lease ? '出租方' : '处置方',
+    executor: '受托方',
+    party: lease ? '竞租方' : '竞买方',
+    deal: '成交方',
+    action: lease ? '公开招租' : '公开处置',
+    deposit: lease ? '竞租保证金' : '竞买保证金',
+    noticeType: lease ? '招租公告' : '处置公告',
+    flowText: lease ? '资产租赁' : '资产处置',
+  };
+}
+
+/** 标的级公告标题：默认加【公开招租】/【公开处置】前缀（2026-12-25 用户裁决 Q10） */
+export function noticeTitle(name: string, flowMode: FlowMode): string {
+  const str = String(name || '').trim();
+  if (!str) return '';
+  if (/^(【公开招租】|【公开处置】|\[变更\]|\[延期\]|\[取消\])/.test(str)) return str;
+  return (flowMode === 'lease' ? '【公开招租】' : '【公开处置】') + str;
 }
 
 /**
  * 发布批次（V4：原「项目」存储单元重定义）：同一次「发布租售公告」中的一批标的。
  * 项目编号 groupNo＝FZ-2026-xxx（同批次同号，发布时生成；暂存 / 待发布批次为空）。
- * 批次上只承载公共信息（REQ-V4-05：收付款账户 / 执行方·租售方联系人 / 租售方 / 代理机构），
+ * 批次上只承载公共信息（REQ-V4-05：收付款账户 / 受托方·出租方/处置方联系人 / 出租方/处置方 / 代理机构），
  * 存储（D-7）：等价于复制进每个标的，实现期可单独建表通过批次号关联。
  */
 export interface Batch {
@@ -162,13 +188,19 @@ export interface Batch {
   groupNo: string;
   /** 批次级项目名称（D-15：公告标题 / 分组展示名；不恢复项目制） */
   projectName?: string;
+  /** 项目级租售公告自定义名称（2026-12-24 用户裁决：留空默认派生；发布租售公告页可编辑） */
+  listingNoticeName?: string;
+  /** 项目级结果公告自定义名称（2026-12-24 用户裁决：留空默认派生；结果公告发布页可编辑） */
+  resultNoticeName?: string;
+  /** 项目级结果公告是否已发布（2026-12-24：结果公告链接仅在项目级发布后显示，C-103） */
+  projectResultPublished?: boolean;
   publishTime: string;
   currentIdx: number;
   targets: Target[];
   lessor: string;
   execOrg: string;
   contact: string;
-  /** 组织形式（REQ-75 委托流转）：agent＝委托代理机构（开标结果需提交委托方确认）；self＝自主组织（租售方自行组织，无委托环节）。缺省＝agent（历史批次口径） */
+  /** 组织形式（REQ-75 委托流转）：agent＝委托代理机构（开标结果需提交委托方确认）；self＝自主组织（出租方/处置方自行组织，无委托环节）。缺省＝agent（历史批次口径） */
   orgType?: 'self' | 'agent';
   /** 演示旗标：本批次评审已全部完成（结果已确认的待发布结果批次，评审数据走 done 形态，2026-11-12 用户裁决） */
   reviewAllDone?: boolean;
@@ -227,7 +259,7 @@ const DEFAULT_QUALS = ['营业执照副本（三证合一）', '法定代表人�
 
 /** 演示数据版本：seed 的标的组合调整即递增 */
 /* C-89（2026-11-10）：同一项目统一交易设置（竞价方式 / 时间 / 成交规则 / 保证金缴纳方式），各项目内标的状态按统一时间线重排 */
-const SEED_VERSION = 20; /* 20：2026-12-21 C-100/C-101 新增「一次性报价·自动延期」批次 FZ-2026-020 与「倒计时竞价·无人报名」批次 FZ-2026-021，并预置 0085 三轮自动延期留存数据 */
+const SEED_VERSION = 22; /* 21：2026-12-25 补齐已结束废标 / 流标演示标的（FZ-2026-018：0082 流标、新增 0088 废标）；20：2026-12-21 C-100/C-101 新增「一次报价·自动延期」批次 FZ-2026-020 与「倒计时竞价·无人报名」批次 FZ-2026-021，并预置 0085 三轮自动延期留存数据 */
 const KEY = 'asset-lease-v4/demo-batch';
 
 /** 竞价记录（竞买号与出价时间随演示时间滚动，落在竞价 / 报价区间内） */
@@ -263,6 +295,8 @@ interface RawTarget {
   freeRentStart?: number;
   escalationMode?: string;
   depositWay?: string;
+  /** 是否缴纳保证金（2026-12-25 用户裁决 Q6：先选是否缴纳，收取才展开方式 / 金额 / 账户） */
+  depositRequired?: boolean;
   quals?: string[];
   bidRequirements?: string;
   responseRequired?: boolean;
@@ -291,7 +325,7 @@ interface RawTarget {
   quoteEnd?: [number, number];
   /** 倒计时竞价报名倒计时（小时，发布页默认 24） */
   regDuration?: number;
-  /** 2026-12-21 C-100 一次性报价自动延期配置 */
+  /** 2026-12-21 C-100 一次报价自动延期配置 */
   autoDelay?: boolean;
   delayTimeValue?: number;
   /** 2026-12-21 C-101 演示：倒计时竞价无人报名（0）/ 已报名人数 */
@@ -327,7 +361,8 @@ function tgt(o: RawTarget): Target {
     escalationStart: '',
     escalationCycle: '',
     escalationRate: '',
-    depositWay: o.depositWay || '电子保函（推荐）',
+    depositWay: o.depositWay === '无' ? '电子保函（推荐）' : o.depositWay === '保函或转账' || o.depositWay === '以上全部方式' ? '以上全部方式' : o.depositWay || '电子保函（推荐）',
+    depositRequired: o.depositRequired !== undefined ? o.depositRequired : o.depositWay !== '无',
     buyerType: 'enterprise',
     quals: o.quals || DEFAULT_QUALS.slice(),
     bidRequirements: o.bidRequirements || '',
@@ -355,11 +390,12 @@ function tgt(o: RawTarget): Target {
     quoteStart: '',
     quoteEnd: '',
   };
-  /* 评分最高成交强制评审与响应文件必传（原综合评分口径，老系统 RuleInfo；D-19） */
+  /* 评分最高成交强制评审与响应文件必传（原综合评审口径，老系统 RuleInfo；D-19） */
   if (rules.evalLocked(t.mode, t.winRule)) {
     t.evaluation = 'yes';
     t.responseRequired = true;
   }
+  if (t.depositRequired === undefined) t.depositRequired = true;
   if (t.mode === 'auction') {
     t.signupStart = o.signupStart ? fmtDT(rel(o.signupStart[0], o.signupStart[1])) : '';
     t.signupEnd = o.signupEnd ? fmtDT(rel(o.signupEnd[0], o.signupEnd[1])) : '';
@@ -397,13 +433,13 @@ function listBatch(o: {
   noticeType: string;
   flowMode: FlowMode;
   bidMode: BidMode;
-  /** 在线公开竞价子模式（2026-11-26 公告公示口径）：缺省＝固定期限竞价 */
+  /** 在线竞价子模式（2026-11-26 公告公示口径）：缺省＝固定期限竞价 */
   auctionSubMode?: AuctionSubMode;
   /** 倒计时竞价报名倒计时（小时，缺省 24） */
   regDuration?: number;
-  /** 租售方联系串「姓名　电话」；非空＝租售方与执行方联系信息不同（公告双卡演示） */
+  /** 出租方/处置方联系串「姓名　电话」；非空＝出租方/处置方与受托方联系信息不同（公告双卡演示） */
   lessorContact?: string;
-  /** 一次性报价成交方式（D-19）：评分最高＝原综合评分批次 */
+  /** 一次报价成交方式（D-19）：评分最高＝原综合评审批次 */
   winRule?: WinRule;
   /**
    * 批次统一时间线（阶段模板）：行项目的阶段按标的状态选取，
@@ -416,13 +452,13 @@ function listBatch(o: {
   orgType?: 'self' | 'agent';
   /** 评审完成演示旗标（reviewAllDone，见 Batch 注释） */
   reviewAllDone?: boolean;
-  /** 是否启用评审（2026-11-23 新增：一次性报价启用评审但不评分的演示口径） */
+  /** 是否启用评审（2026-11-23 新增：一次报价启用评审但不评分的演示口径） */
   evaluation?: 'yes' | 'no';
   city: string;
   district: string;
   address: string;
   minBidders?: number;
-  /** 响应文件要求（C-94 配置驱动；一次性报价可选、综合评分强制） */
+  /** 响应文件要求（C-94 配置驱动；一次报价可选、综合评审强制） */
   responseRequired?: boolean;
   responseNote?: string;
   targets: {
@@ -549,22 +585,25 @@ function seed(): Db {
       'XJZC-2026-0022': { status: '成交', buyer: '重庆宏远实业有限公司', amt: 9600, at: awTs(-3, 10, 30), submittedToClient: true },
       'XJZC-2026-0023': { status: '成交', buyer: '重庆万景置业代理有限公司', amt: 21000, at: awTs(-3, 11, 0), submittedToClient: true },
       /* FZ-2026-017（自主组织·待发布结果，2026-11-26）：结果已落库确认（成交），批次无委托环节，
-         项目级「发布结果公告」门控直接放行；成交竞买方与金额取各自报价最高档（OPEN_BUYER_POOL 轮转口径） */
+         项目级「发布结果公告」门控直接放行；成交方与金额取各自报价最高档（OPEN_BUYER_POOL 轮转口径） */
       'XJZC-2026-0079': { status: '成交', buyer: '重庆启元科技发展有限公司', amt: 166000, at: awTs(-2, 9, 30) },
       'XJZC-2026-0080': { status: '成交', buyer: '李*华', amt: 55000, at: awTs(-2, 9, 50) },
-      /* FZ-2026-018（已结束·一次性报价，2026-11-26 新增）：结果已落库确认（成交），
-         成交竞买方与金额取各自报价最高档（OPEN_BUYER_POOL 轮转口径） */
+      /* FZ-2026-018（已结束·一次报价，2026-11-26 新增）：结果已落库确认（成交），
+         成交方与金额取各自报价最高档（OPEN_BUYER_POOL 轮转口径）；
+         2026-12-25 用户裁决：补齐已结束废标 / 流标演示标的——0082 流标（报价 2 家 < 最少家数 3 家）、
+         新增 0088 废标（成交方未按要求提交响应文件，人工确认废标） */
       'XJZC-2026-0081': { status: '成交', buyer: '重庆宏远实业有限公司', amt: 1080000, at: awTs(-2, 11, 0) },
-      'XJZC-2026-0082': { status: '成交', buyer: '重庆万景置业代理有限公司', amt: 650000, at: awTs(-2, 11, 5) },
+      'XJZC-2026-0082': { status: '流标', at: awTs(-2, 11, 5), resultDesc: '报价竞买方数量不满足项目需求' },
+      'XJZC-2026-0088': { status: '废标', at: awTs(-2, 11, 8), resultDesc: '成交方未按要求提交响应文件，按废标处理。' },
     },
     /* 结果公示开关预置（2026-11-26 用户裁决：发布结果公告时落库，key＝标的编号）：
-       0019 公示报价竞买方数量；0081/0082（一次性报价已结束）公示数量 */
+       0019 公示报价竞买方数量；0081/0082（一次报价已结束）公示数量 */
     resultNoticeOpts: {
       'XJZC-2026-0019': { showCnt: true, at: awTs(-2, 10, 0) },
       'XJZC-2026-0081': { showCnt: true, at: awTs(-2, 11, 10) },
       'XJZC-2026-0082': { showCnt: true, showRank: true, at: awTs(-2, 11, 15) },
     },
-    /* 2026-12-21 C-100/C-101：0085（一次性报价·启用自动延期且无人报价）已自动延期 3 轮——
+    /* 2026-12-21 C-100/C-101：0085（一次报价·启用自动延期且无人报价）已自动延期 3 轮——
        每轮延期公告数据留存，相关公告与门户仅展示最近一次（第 3 轮：报价截止由 qd(-2) 顺延至 qd(5)） */
     delayNotices: {
       'XJZC-2026-0085': [
@@ -620,7 +659,7 @@ function seed(): Db {
           currentIdx: 0,
           targets: [
             tgt({
-              /* 在线公开竞价 · 竞价已结束（C-89：项目①统一交易设置，全体标的同一条时间线） */
+              /* 在线竞价 · 竞价已结束（C-89：项目①统一交易设置，全体标的同一条时间线） */
               code: 'XJZC-2026-0031',
               short: '解放碑临街门面',
               name: '渝中区解放碑临街门面 3 年租赁权',
@@ -662,7 +701,7 @@ function seed(): Db {
               ],
             }),
             tgt({
-              /* 在线公开竞价 · 流拍（V4：在线公开竞价·固定期限） */
+              /* 在线竞价 · 流拍（V4：在线竞价·固定期限） */
               code: 'XJZC-2026-0032',
               short: '民生路商铺',
               name: '渝中区民生路临街商铺 2 年租赁权',
@@ -696,7 +735,7 @@ function seed(): Db {
               records: [],
             }),
             tgt({
-              /* 在线公开竞价 · 已结束（C-89：统一竞价方式与时间线） */
+              /* 在线竞价 · 已结束（C-89：统一竞价方式与时间线） */
               code: 'XJZC-2026-0033',
               short: '中山一路车库',
               name: '渝中区中山一路地下车库租赁权',
@@ -728,7 +767,7 @@ function seed(): Db {
               records: [rec('0001', 12200, -12, 9, 18), rec('0002', 12600, -12, 9, 36)],
             }),
             tgt({
-              /* 在线公开竞价 · 流拍（C-89：统一时间线） */
+              /* 在线竞价 · 流拍（C-89：统一时间线） */
               code: 'XJZC-2026-0035',
               short: '较场口通道商铺',
               name: '渝中区较场口地下通道商铺 2 年租赁权',
@@ -760,7 +799,7 @@ function seed(): Db {
               records: [],
             }),
             tgt({
-              /* 在线公开竞价 · 已结束（编号 0053：避免与列表行项目标的重码；V4：在线公开竞价·固定期限） */
+              /* 在线竞价 · 已结束（编号 0053：避免与列表行项目标的重码；V4：在线竞价·固定期限） */
               code: 'XJZC-2026-0053',
               short: '五四路仓库',
               name: '渝中区五四路仓储用房 5 年租赁权',
@@ -797,7 +836,7 @@ function seed(): Db {
               ],
             }),
             tgt({
-              /* 在线公开竞价 · 已结束（编号 0054：避免与列表行项目标的重码；V4：在线公开竞价·固定期限） */
+              /* 在线竞价 · 已结束（编号 0054：避免与列表行项目标的重码；V4：在线竞价·固定期限） */
               code: 'XJZC-2026-0054',
               short: '上清寺办公用房',
               name: '渝中区上清寺办公用房 3 年租赁权',
@@ -830,7 +869,7 @@ function seed(): Db {
               records: [rec('0001', 9600, -12, 9, 22), rec('0002', 10200, -12, 9, 47)],
             }),
             tgt({
-              /* 在线公开竞价 · 流拍（无人出价，流标空态；编号 0055：避免与列表行项目标的重码；V4：在线公开竞价·固定期限） */
+              /* 在线竞价 · 流拍（无人出价，流标空态；编号 0055：避免与列表行项目标的重码；V4：在线竞价·固定期限） */
               code: 'XJZC-2026-0055',
               short: '两路口临街商铺',
               name: '渝中区两路口临街商铺 2 年租赁权',
@@ -863,7 +902,7 @@ function seed(): Db {
               records: [],
             }),
             tgt({
-              /* 在线公开竞价 · 已结束（演示竞价记录中标 / 出局状态列；编号 0056：避免与列表行项目标的重码；C-89：统一时间线） */
+              /* 在线竞价 · 已结束（演示竞价记录中标 / 出局状态列；编号 0056：避免与列表行项目标的重码；C-89：统一时间线） */
               code: 'XJZC-2026-0056',
               short: '解放碑背街铺面',
               name: '渝中区解放碑背街铺面 2 年租赁权',
@@ -900,7 +939,7 @@ function seed(): Db {
               ],
             }),
             tgt({
-              /* 在线公开竞价 · 流拍（V4：在线公开竞价·固定期限） */
+              /* 在线竞价 · 流拍（V4：在线竞价·固定期限） */
               code: 'XJZC-2026-0050',
               short: '长江一路办公楼',
               name: '渝中区长江一路办公楼 3 年租赁权',
@@ -934,7 +973,7 @@ function seed(): Db {
               records: [],
             }),
             tgt({
-              /* 在线公开竞价 · 流拍（V4：在线公开竞价·固定期限） */
+              /* 在线竞价 · 流拍（V4：在线竞价·固定期限） */
               code: 'XJZC-2026-0051',
               short: '大坪正街商铺',
               name: '渝中区大坪正街商铺 2 年租赁权',
@@ -982,7 +1021,7 @@ function seed(): Db {
           currentIdx: 0,
           targets: [
             tgt({
-              /* 在线公开竞价 · 预审中（批次统一交易设置，全体标的同一条时间线，竞价未开始） */
+              /* 在线竞价 · 预审中（批次统一交易设置，全体标的同一条时间线，竞价未开始） */
               code: 'XJZC-2026-0041',
               short: '建桥产业园厂房',
               name: '大渡口区建桥产业园闲置厂房整体处置',
@@ -1015,7 +1054,7 @@ function seed(): Db {
               records: [],
             }),
             tgt({
-              /* 在线公开竞价 · 预审中（V4：在线公开竞价·固定期限） */
+              /* 在线竞价 · 预审中（V4：在线竞价·固定期限） */
               code: 'XJZC-2026-0042',
               short: '鱼洞老旧办公楼',
               name: '巴南区鱼洞街道老旧办公楼处置',
@@ -1048,7 +1087,7 @@ function seed(): Db {
               records: [],
             }),
             tgt({
-              /* 在线公开竞价 · 预审中（V4：在线公开竞价·固定期限） */
+              /* 在线竞价 · 预审中（V4：在线竞价·固定期限） */
               code: 'XJZC-2026-0044',
               short: '杨家坪仓储用房',
               name: '九龙坡区杨家坪仓储用房处置',
@@ -1082,7 +1121,7 @@ function seed(): Db {
               records: [],
             }),
             tgt({
-              /* 在线公开竞价 · 预审中（V4：在线公开竞价·固定期限，竞价未开始无出价记录） */
+              /* 在线竞价 · 预审中（V4：在线竞价·固定期限，竞价未开始无出价记录） */
               code: 'XJZC-2026-0043',
               short: '磁器口配套用房',
               name: '沙坪坝区磁器口配套用房整体处置',
@@ -1115,7 +1154,7 @@ function seed(): Db {
               records: [],
             }),
             tgt({
-              /* 在线公开竞价 · 预审中（V4：在线公开竞价·固定期限） */
+              /* 在线竞价 · 预审中（V4：在线竞价·固定期限） */
               code: 'XJZC-2026-0045',
               short: '回兴设备资产包',
               name: '渝北区回兴街道闲置设备资产包处置',
@@ -1148,7 +1187,7 @@ function seed(): Db {
               records: [],
             }),
             tgt({
-              /* 在线公开竞价 · 预审中（V4：固定期限竞价） */
+              /* 在线竞价 · 预审中（V4：固定期限竞价） */
               code: 'XJZC-2026-0046',
               short: '港城报废车辆',
               name: '江北区港城园区报废运输车辆处置',
@@ -1181,7 +1220,7 @@ function seed(): Db {
               records: [],
             }),
             tgt({
-              /* 在线公开竞价 · 预审中（V4：在线公开竞价·固定期限） */
+              /* 在线竞价 · 预审中（V4：在线竞价·固定期限） */
               code: 'XJZC-2026-0047',
               short: '茶园电子设备',
               name: '南岸区茶园新区电子设备及配件处置',
@@ -1214,7 +1253,7 @@ function seed(): Db {
               records: [],
             }),
             tgt({
-              /* 在线公开竞价 · 预审中（C-89：统一时间线，竞价未开始） */
+              /* 在线竞价 · 预审中（C-89：统一时间线，竞价未开始） */
               code: 'XJZC-2026-0048',
               short: '机关办公家具',
               name: '渝中区机关事务管理局办公家具一批处置',
@@ -1246,7 +1285,7 @@ function seed(): Db {
               records: [],
             }),
             tgt({
-              /* 在线公开竞价 · 预审中（C-89：统一时间线，竞价未开始；中标 / 出局演示由项目① 0056 承担） */
+              /* 在线竞价 · 预审中（C-89：统一时间线，竞价未开始；中标 / 出局演示由项目① 0056 承担） */
               code: 'XJZC-2026-0049',
               short: '南坪商圈商铺',
               name: '南岸区南坪商圈临街商铺整体处置',
@@ -1278,7 +1317,7 @@ function seed(): Db {
               records: [],
             }),
             tgt({
-              /* 在线公开竞价 · 预审中（V4：在线公开竞价·固定期限） */
+              /* 在线竞价 · 预审中（V4：在线竞价·固定期限） */
               code: 'XJZC-2026-0052',
               short: '歇马厂房',
               name: '北碚区歇马街道闲置厂房整体处置',
@@ -1348,7 +1387,7 @@ function seed(): Db {
         city: '南岸区',
         district: '南坪街道',
         address: '南坪西路 12 号',
-        /* 一次性报价：标的级「响应文件要求」开启（REQ-V4-04 推翻 v3 C-89；C-94 页面对齐） */
+        /* 一次报价：标的级「响应文件要求」开启（REQ-V4-04 推翻 v3 C-89；C-94 页面对齐） */
         responseRequired: true,
         responseNote: '请上传响应文件（报价函、资信材料等），格式不限，单文件 ≤50MB。',
         targets: [
@@ -1426,7 +1465,7 @@ function seed(): Db {
         ],
       }),
 
-      /* 行 5：大渡口区闲置厂房租赁权专场（综合评分，1 个标的自动废标）；
+      /* 行 5：大渡口区闲置厂房租赁权专场（综合评审，1 个标的自动废标）；
          reviewAllDone＝评审已全部完成（2026-11-12 用户裁决：待发布结果状态下不得残留未评审报价，
          0025 结果已确认成交，评审数据走 done 形态） */
       listBatch({
@@ -1567,12 +1606,12 @@ function seed(): Db {
 
       /* =========================================================
          行项目配套总线项目（2026-11-11 用户裁决）：
-         0058～0061 行原先绑定到在线公开竞价项目，导致详情页标的「竞价方式」与行的
-         「一次性报价 / 综合评分」不一致、也演示不出「一次性报价不评审」的 6 步流程。
+         0058～0061 行原先绑定到在线竞价项目，导致详情页标的「竞价方式」与行的
+         「一次报价 / 综合评审」不一致、也演示不出「一次报价不评审」的 6 步流程。
          这里为这四行各补一个竞价方式 / 评审开关一致的独立项目（下标 9～12）。
          ========================================================= */
 
-      /* 行 9：江北区智能仓储中心租赁（草稿 · 综合评分，报价未开始） */
+      /* 行 9：江北区智能仓储中心租赁（草稿 · 综合评审，报价未开始） */
       listBatch({
         groupNo: '',
         noticeType: '租售公告',
@@ -1602,7 +1641,7 @@ function seed(): Db {
         ],
       }),
 
-      /* 行 10：九龙坡区地面停车场 3 年租赁权（一次性报价 · 待发布公告） */
+      /* 行 10：九龙坡区地面停车场 3 年租赁权（一次报价 · 待发布公告） */
       listBatch({
         groupNo: '',
         noticeType: '租售公告',
@@ -1625,7 +1664,7 @@ function seed(): Db {
         ],
       }),
 
-      /* 行 11：南岸区社区配套用房租赁专场（一次性报价 · 报价中 · 不启用评审） */
+      /* 行 11：南岸区社区配套用房租赁专场（一次报价 · 报价中 · 不启用评审） */
       listBatch({
         groupNo: 'FZ-2026-010',
         projectName: '南岸区社区配套用房租赁专场',
@@ -1658,7 +1697,7 @@ function seed(): Db {
         ],
       }),
 
-      /* 行 12：大渡口区文体场馆 5 年租赁权（综合评分 · 报价已截止 · 待评审） */
+      /* 行 12：大渡口区文体场馆 5 年租赁权（综合评审 · 报价已截止 · 待评审） */
       listBatch({
         groupNo: 'FZ-2026-011',
         projectName: '大渡口区文体场馆 5 年租赁权专场',
@@ -1729,7 +1768,7 @@ function seed(): Db {
         ],
       }),
 
-      /* 行 14：渝北区空港物流园仓储租赁专场（2026-11-12 用户裁决新增：在线公开竞价
+      /* 行 14：渝北区空港物流园仓储租赁专场（2026-11-12 用户裁决新增：在线竞价
          「待确认竞价结果」演示——竞价已结束、结果未确认，列表状态与待办计数按此状态统计） */
       listBatch({
         groupNo: 'FZ-2026-013',
@@ -1769,7 +1808,7 @@ function seed(): Db {
       }),
 
       /* 行 15：江北区港城工业园标准厂房租赁专场（2026-11-12 用户裁决新增：非委托〔自主组织〕
-         「待确认竞价结果」演示——在线公开竞价、竞价已结束、结果未确认，orgType='self'，
+         「待确认竞价结果」演示——在线竞价、竞价已结束、结果未确认，orgType='self'，
          开标结果确认页无委托流转环节，结果确认后可直接发布结果公告） */
       listBatch({
         groupNo: 'FZ-2026-014',
@@ -1802,7 +1841,7 @@ function seed(): Db {
       }),
 
       /* 行 16：沙坪坝区闲置仓储设备处置专场（2026-11-12 用户裁决新增：非委托〔自主组织〕
-         「待确认开标结果」演示——一次性报价、报价已截止、结果未确认，orgType='self'，
+         「待确认开标结果」演示——一次报价、报价已截止、结果未确认，orgType='self'，
          开标结果确认页无委托流转环节，结果确认后可直接发布结果公告） */
       listBatch({
         groupNo: 'FZ-2026-015',
@@ -1837,15 +1876,15 @@ function seed(): Db {
       }),
 
       /* 行 17：两江新区水土产业园资产租赁专场（2026-11-23 新增：「待评审·不评分」演示——
-         一次性报价启用评审但不评分（evaluation='yes'、winRule=price），报价已截止、评审未开始；
-         承载资格预审外「一键通过（不评分）」与批量下载竞买方评审结果的功能演示） */
+         一次报价启用评审但不评分（evaluation='yes'、winRule=price），报价已截止、评审未开始；
+         承载资格审核外「一键通过（不评分）」与批量下载竞买方评审结果的功能演示） */
       listBatch({
         groupNo: 'FZ-2026-016',
         projectName: '两江新区水土产业园资产租赁专场',
         noticeType: '租售公告',
         flowMode: 'lease',
         bidMode: 'one-time',
-        evaluation: 'yes',
+        winRule: 'score',
         phase: 'quoteClosed',
         city: '渝北区',
         district: '水土街道',
@@ -1872,7 +1911,7 @@ function seed(): Db {
       }),
 
       /* 行 18：北碚区闲置办公设备资产处置专场（2026-11-26 新增：非委托〔自主组织〕「待发布结果」
-         演示——一次性报价、报价数≥最少家数（不被自动定标流标）、开标结果已落库确认，
+         演示——一次报价、报价数≥最少家数（不被自动定标流标）、开标结果已落库确认，
          承载项目选项卡「待发布结果公告」待办计数与项目级「发布结果公告」操作演示） */
       listBatch({
         groupNo: 'FZ-2026-017',
@@ -1906,8 +1945,8 @@ function seed(): Db {
         ],
       }),
 
-      /* 行 20：渝中区两路口闲置商铺处置专场（2026-11-26 新增：已结束·一次性报价门户演示——
-         门户「全部标的」已结束筛选此前仅有在线公开竞价标的；本批次公告类型＝结果公告、
+      /* 行 20：渝中区两路口闲置商铺处置专场（2026-11-26 新增：已结束·一次报价门户演示——
+         门户「全部标的」已结束筛选此前仅有在线竞价标的；本批次公告类型＝结果公告、
          开标结果与公示开关已预置，承载标的详情「结果信息」选项卡演示） */
       listBatch({
         groupNo: 'FZ-2026-018',
@@ -1939,10 +1978,19 @@ function seed(): Db {
             pub: -20,
             records: [rec('51', 620000, -12, 9, 55), rec('52', 650000, -12, 10, 40)],
           },
+          {
+            /* 2026-12-25 用户裁决：已结束废标演示标的（实际结果见 openResults「XJZC-2026-0088」＝废标） */
+            code: 'XJZC-2026-0088', short: '两路口沿街门面',
+            name: '渝中区两路口街道沿街门面处置',
+            category: '商铺/写字楼', area: 130, price: 560000, deposit: 28000,
+            status: 'ended', statusText: '已结束',
+            pub: -20,
+            records: [rec('53', 560000, -12, 9, 30), rec('54', 585000, -12, 10, 15)],
+          },
         ],
       }),
 
-      /* 行 21：江北区闲置门市租赁专场（2026-11-26 新增：在线公开竞价·倒计时〔长期挂网〕演示——
+      /* 行 21：江北区闲置门市租赁专场（2026-11-26 新增：在线竞价·倒计时〔长期挂网〕演示——
          报名中、无固定报名截止 / 竞价起止时间，无人报名则长期挂网，
          承载公告正文竞价模式公示与门户长期挂网状态演示） */
       listBatch({
@@ -1953,7 +2001,7 @@ function seed(): Db {
         bidMode: 'auction',
         auctionSubMode: 'countdown',
         regDuration: 24,
-        /* 租售方联系串非空＝租售方与执行方联系信息不同，公告联系方式双卡演示 */
+        /* 出租方/处置方联系串非空＝出租方/处置方与受托方联系信息不同，公告联系方式双卡演示 */
         lessorContact: '李强　139 8300 2022',
         phase: 'signup',
         city: '江北区',
@@ -1979,7 +2027,7 @@ function seed(): Db {
       }),
 
       /* 行 22：渝北区回兴街道闲置商业用房处置专场（2026-12-21 C-100/C-101 新增：
-         一次性报价·自动延期演示——0085 启用自动延期、无人报价，已自动延期 3 轮（数据留存仅展示最近一次）；
+         一次报价·自动延期演示——0085 启用自动延期、无人报价，已自动延期 3 轮（数据留存仅展示最近一次）；
          0086 同启用自动延期但已有 2 条报价，不满足「取消长期挂网」门控） */
       listBatch({
         groupNo: 'FZ-2026-020',
@@ -2018,7 +2066,7 @@ function seed(): Db {
       }),
 
       /* 行 23：北碚区歇马街道闲置门面租赁专场（2026-12-21 C-101 新增：
-         在线公开竞价·模式 B 倒计时、报名进行中且无人报名（signupCount=0）——可「取消长期挂网」） */
+         在线竞价·模式 B 倒计时、报名进行中且无人报名（signupCount=0）——可「取消长期挂网」） */
       listBatch({
         groupNo: 'FZ-2026-021',
         orgType: 'self',
@@ -2115,60 +2163,61 @@ export const rules = {
   flowText: { lease: '资产租赁', dispose: '资产处置' } as Record<FlowMode, string>,
 
   /* 竞价方式（D-19 两值） */
-  bidText: { 'one-time': '一次性报价', auction: '在线公开竞价' } as Record<BidMode, string>,
+  bidText: { 'one-time': '一次报价', auction: '在线竞价' } as Record<BidMode, string>,
 
-  /** 竞价方式完整展示文案（C-96：评分最高成交统一为「一次性报价（评分最高成交）」） */
+  /** 竞价方式完整展示文案（2026-12-25 用户裁决 Q2：一次报价（价高者得）/ 一次报价（综合评审）/ 在线竞价） */
   modeText(bidMode: BidMode, winRule?: WinRule): string {
-    if (bidMode === 'auction') return '在线公开竞价';
-    return winRule === 'score' ? '一次性报价（评分最高成交）' : '一次性报价';
+    if (bidMode === 'auction') return '在线竞价';
+    return winRule === 'score' ? '一次报价（综合评审）' : '一次报价（价高者得）';
   },
 
   /* 竞价方式文案 → 枚举（列表行以文案驱动时使用） */
   modeOfText(text: string): BidMode {
-    if (text === '在线公开竞价') return 'auction';
+    if (text === '在线竞价') return 'auction';
     return 'one-time';
   },
 
-  /* 是否存在（报名 + 预审）环节：仅在线公开竞价有 */
+  /* 是否存在（报名 + 预审）环节：仅在线竞价有 */
   hasSignup(bidMode: BidMode): boolean {
     return bidMode === 'auction';
   },
 
-  /* 是否展示评审环节：一次性报价显示，在线公开竞价不显示 */
+  /* 是否展示评审环节：一次报价显示，在线竞价不显示 */
   showEval(bidMode: BidMode): boolean {
     return bidMode !== 'auction';
   },
 
-  /* 评分最高成交：强制开启评审与响应文件必传（原综合评分口径，老系统 RuleInfo；D-19） */
+  /* 评分最高成交：强制开启评审与响应文件必传（原综合评审口径，老系统 RuleInfo；D-19） */
   evalLocked(bidMode: BidMode, winRule?: WinRule): boolean {
     return bidMode === 'one-time' && winRule === 'score';
   },
 
-  /* ---------- 流程步骤条（执行方生命周期）----------
+  /* ---------- 流程步骤条（受托方生命周期）----------
      2026-11-11 用户裁决：按「竞价方式 × 是否启用评审」分支
-     · 在线公开竞价：报名 → 资格预审 → 在线竞价 → 确认竞价结果 → 发布结果公告（无评审）
-     · 一次性报价（要评审）/ 综合评分：报价 → 开标 → 评审 → 确认开标结果 → 发布结果公告
-     · 一次性报价（不评审）：报价 → 开标 → 确认开标结果 → 发布结果公告（「开标」为虚拟环节） */
-  flowSteps(bidMode: BidMode, evalOn: boolean): string[] {
+     · 在线竞价：报名 → 资格审核 → 在线竞价 → 确认竞价结果 → 发布结果公告（无评审）
+     · 一次报价（要评审）/ 综合评审：报价 → 开标 → 评审 → 确认开标结果 → 发布结果公告
+     · 一次报价（不评审）：报价 → 开标 → 确认开标结果 → 发布结果公告（「开标」为虚拟环节） */
+  flowSteps(bidMode: BidMode, evalOn: boolean, flowMode: FlowMode = 'dispose'): string[] {
     /* V4（REQ-V4-01）：第一步＝填写标的信息、第二步＝发布租售公告 */
-    const head = ['填写标的信息', '发布租售公告'];
+    const party = flowMode === 'lease' ? '竞租方' : '竞买方';
+    const head = ['填写标的信息', flowMode === 'lease' ? '发布招租公告' : '发布处置公告'];
     if (bidMode === 'auction') {
-      return [...head, '竞买方报名', '资格预审', '在线竞价', '确认竞价结果', '发布结果公告'];
+      return [...head, party + '报名', '资格审核', '在线竞价', '确认竞价结果', '发布结果公告'];
     }
     return evalOn
-      ? [...head, '竞买方报价', '开标', '评审', '确认开标结果', '发布结果公告']
-      : [...head, '竞买方报价', '开标', '确认开标结果', '发布结果公告'];
+      ? [...head, party + '报价', '开标', '评审', '确认开标结果', '发布结果公告']
+      : [...head, party + '报价', '开标', '确认开标结果', '发布结果公告'];
   },
 
   /* 行状态 → 已完成步骤数（步骤条打勾数量），按竞价方式 × 是否评审派生 */
-  flowStepDone(bidMode: BidMode, evalOn: boolean, status: string): number {
-    const steps = this.flowSteps(bidMode, evalOn);
+  flowStepDone(bidMode: BidMode, evalOn: boolean, status: string, flowMode: FlowMode = 'dispose'): number {
+    const steps = this.flowSteps(bidMode, evalOn, flowMode);
     /** 某步之前的已完成步数（0 基下标＝该步尚未完成） */
     const before = (label: string) => {
       const i = steps.indexOf(label);
       return i < 0 ? 1 : i;
     };
-    const quoteBid = before('竞买方报价');
+    const quoteBid = before((flowMode === 'lease' ? '竞租方' : '竞买方') + '报价');
     switch (status) {
       case '暂存':
       case '退回':
@@ -2176,15 +2225,15 @@ export const rules = {
         return 1;
       case '作废':
       case '已发布需求公告':
-        return before('发布租售公告') + 1;
+        return before(flowMode === 'lease' ? '发布招租公告' : '发布处置公告') + 1;
       case '报名待审核':
-        return bidMode === 'auction' ? before('资格预审') : quoteBid;
+        return bidMode === 'auction' ? before('资格审核') : quoteBid;
       case '待竞价':
       case '竞价中':
         return bidMode === 'auction' ? before('在线竞价') : quoteBid;
       case '待评审':
         return evalOn ? before('评审') : before('确认开标结果');
-      /* 待确认竞价结果（在线公开竞价专用状态，2026-11-12 用户裁决）与待确认开标结果同一步骤 */
+      /* 待确认竞价结果（在线竞价专用状态，2026-11-12 用户裁决）与待确认开标结果同一步骤 */
       case '待确认竞价结果':
       case '待确认开标结果':
         return bidMode === 'auction' ? before('确认竞价结果') : before('确认开标结果');
@@ -2198,7 +2247,7 @@ export const rules = {
     }
   },
 
-  /* 成交方式：只读派生（D-19：一次性报价可选拍价最高 / 评分最高，在线公开竞价恒报价最高） */
+  /* 成交方式：只读派生（D-19：一次报价可选拍价最高 / 评分最高，在线竞价恒报价最高） */
   winRule(bidMode: BidMode, winRule?: WinRule): string {
     return this.evalLocked(bidMode, winRule) ? '评分最高' : '报价最高';
   },
@@ -2213,18 +2262,20 @@ export const rules = {
     return bidMode === 'auction' ? '竞价区间' : '报价区间';
   },
 
-  /* 竞买方数量口径文案 */
-  countText(bidMode: BidMode): string {
-    return bidMode === 'auction' ? '报名竞买方数量' : '报价竞买方数量';
+  /* 竞租方 / 竞买方数量口径文案 */
+  countText(bidMode: BidMode, flowMode: FlowMode = 'dispose'): string {
+    const party = flowMode === 'lease' ? '竞租方' : '竞买方';
+    return bidMode === 'auction' ? '报名' + party + '数量' : '报价' + party + '数量';
   },
 
   /* 流标说明（2026-11-12 用户裁决·定稿）：
-     在线公开竞价 → 报名竞买方数量不满足项目需求；
-     一次性报价 / 综合评分 → 报价竞买方数量不满足项目需求 */
-  failReason(bidMode: BidMode): string {
+     在线竞价 → 报名竞买方数量不满足项目需求；
+     一次报价 / 综合评审 → 报价竞买方数量不满足项目需求 */
+  failReason(bidMode: BidMode, flowMode: FlowMode = 'dispose'): string {
+    const party = flowMode === 'lease' ? '竞租方' : '竞买方';
     return bidMode === 'auction'
-      ? '报名竞买方数量不满足项目需求'
-      : '报价竞买方数量不满足项目需求';
+      ? '报名' + party + '数量不满足项目需求'
+      : '报价' + party + '数量不满足项目需求';
   },
 
   /* ---------- 公告正文 ----------（公告预览页与门户公告详情页共用本函数）
@@ -2232,10 +2283,10 @@ export const rules = {
      直接在正文中展示，入参改为单个标的视图。
      2026-11-25 用户裁决：章节结构与配色对齐老系统 PreViewDetail.tsx，按当前标的设置动态渲染——
      开场引言（红字竞价方式）→ 竞买方要求 → 报名时间(竞价) → 报价/竞价时间 → 保证金
-     → 响应文件要求(报价类) → 其他要求及说明（红字成交原则/报价说明）→ 联系方式 → 免责声明。
+     → 响应文件要求(报价类) → 其他要求及说明（红字成交原则/报价说明）→ 联系方式 → 责任声明。
      2026-11-26 用户裁决：取消「标的物介绍」板块（标的级信息由标的详情「标的介绍」Tab 展示，
      targetIntroHtml 单源保留给结果公告正文与标的介绍 Tab）；章节编号自竞买方要求起顺延。
-    2026-11-26 用户裁决：长期挂网（倒计时竞价）公示资格预审时长 / 竞价时长 / 延时周期，
+    2026-11-26 用户裁决：长期挂网（倒计时竞价）公示资格审核时长 / 竞价时长 / 延时周期，
     并在报名倒计时下方公示时间节点计算方式（标的详情倒计时区与公告正文共用 longTermNoticeText 单源）。 */
   /* 倒计时竞价（长期挂网）时间节点说明（标的详情倒计时区与公告正文共用，单源；
      2026-11-26 用户裁决：时间节点逐项整理、分行展示，更直观） */
@@ -2243,12 +2294,12 @@ export const rules = {
     const provider = v0.flowMode === 'lease' ? '竞租方' : '竞买方';
     return [
       '①报名：有' + provider + '报名后自动开始报名倒计时（' + v0.regDuration + ' 小时），倒计时结束时截止报名与报价；',
-      '②资格预审：报名倒计时结束后自动开始资格预审，资格预审时长 ' + v0.auditDuration + ' 小时，届满后结束资格预审；',
-      '③竞价：资格预审结束后自动开始竞价，竞价时长 ' + v0.quoteHours + ' 小时 ' + v0.quoteMinutes + ' 分钟；',
+      '②资格审核：报名倒计时结束后自动开始资格审核，资格审核时长 ' + v0.auditDuration + ' 小时，届满后结束资格审核；',
+      '③竞价：资格审核结束后自动开始竞价，竞价时长 ' + v0.quoteHours + ' 小时 ' + v0.quoteMinutes + ' 分钟；',
       '④延时周期：竞价时长届满前一个延时周期（' + v0.delayCycle + ' 分钟）内有人出价的，竞价倒计时自动顺延一个延时周期，竞价截止时点以竞价倒计时所产生的延时时间为最终结束时间；',
       '⑤长期挂网：无人报名时本标的长期挂网，报名入口持续开放；',
       /* 2026-12-07 用户裁决（REQ-V4-21）：长期挂网闭环——预审 / 竞价环节人数为 0 时重开报名入口 */
-      '⑥报名入口重新开启：资格预审结束后通过预审的' + provider + '数量为 0，或竞价结束后参与竞价的' + provider +
+      '⑥报名入口重新开启：资格审核结束后通过预审的' + provider + '数量为 0，或竞价结束后参与竞价的' + provider +
         '数量为 0 时，报名入口重新开启，标的继续挂网。',
     ];
   },
@@ -2259,6 +2310,8 @@ export const rules = {
     const isAuction = v0.bidMode === 'auction';
     const action = isLease ? '公开招租' : '公开处置';
     const provider = isLease ? '竞租方' : '竞买方';
+    const lessorLabel = isLease ? '出租方' : '处置方';
+    const depName = isLease ? '竞租保证金' : '竞买保证金';
     /* 联系人串口径同 resultBodyHtml：「姓名　电话」 */
     const ct = String(v0.contact || '').trim().split(/\s+/);
 
@@ -2295,8 +2348,8 @@ export const rules = {
 
     /* 开场引言（老系统 intro：委托关系 + 竞价模式红字收尾） */
     let h =
-      '<p style="padding:20px 0;color:#666">' + v0.execOrg + '（租售执行方）受' + v0.lessor +
-      '（租售方）委托，对' + v0.name + '（标的）采用' + v0.bidText +
+      '<p style="padding:20px 0;color:#666">' + v0.execOrg + '（受托方）受' + v0.lessor +
+      '（' + lessorLabel + '）委托，对' + v0.name + '（标的）采用' + v0.bidText +
       '模式发起了' + action + '，欢迎符合本标的公告要求的' + provider + '参与' + em(v0.bidText) + '。</p>';
 
     h += secBox(
@@ -2317,7 +2370,7 @@ export const rules = {
               kv('报名倒计时', v0.regDuration + ' 小时') +
               callout('本标的采用倒计时竞价（无人参与则长期挂网）模式：' +
               '有' + provider + '报名后自动开始报名倒计时，倒计时结束时截止报名与报价；无人报名时本标的长期挂网，报名入口持续开放；' +
-              '资格预审通过人数或参与竞价人数为 0 时，报名入口重新开启，标的继续挂网。')
+              '资格审核通过人数或参与竞价人数为 0 时，报名入口重新开启，标的继续挂网。')
           : kv('报名开始时间', v0.signupStartText || '--') +
               kv('报名截止时间', v0.signupEndIso || '--') +
               kv('报名审核开始时间', v0.signupEndIso || '--') +
@@ -2331,14 +2384,14 @@ export const rules = {
 
     /* 二/三、报价（竞价）时间（老系统 quoteTimeMode＝公示即可报价时开始时间替换文案；
        2026-11-26 用户裁决：固定期限竞价取消「不自动延期」句，公示延时周期与延时截止口径；
-       倒计时竞价〔长期挂网〕公示资格预审时长 / 竞价时长 / 延时周期与时间节点计算方式） */
+       倒计时竞价〔长期挂网〕公示资格审核时长 / 竞价时长 / 延时周期与时间节点计算方式） */
     if (isAuction) {
       const longTerm = v0.auctionSubMode === 'countdown';
       h += secBox(
         '三、竞价时间',
         longTerm
           ? kv('竞价模式', '倒计时竞价（无人参与则长期挂网）') +
-              kv('资格预审时长', v0.auditDuration + ' 小时') +
+              kv('资格审核时长', v0.auditDuration + ' 小时') +
               kv('竞价时长', v0.quoteHours + ' 小时 ' + v0.quoteMinutes + ' 分钟') +
               kv('延时周期', v0.delayCycle + ' 分钟') +
               '<div style="margin-top:8px">' + em('时间节点计算说明：') + '</div>' +
@@ -2359,15 +2412,15 @@ export const rules = {
       );
     }
 
-    /* 三/四、保证金（老系统 DepositType 四态：无需 / 电子保函 / 转账 / 保函或转账） */
+    /* 三/四、竞租 / 竞买保证金（2026-12-25 用户裁决 Q6：新增是否缴纳；缴纳方式仅电子保函 / 转账 / 以上全部方式） */
     let depBody = '';
-    if (v0.depositWay === '无') {
-      depBody = '无需缴纳保证金';
+    if (!v0.depositRequired) {
+      depBody = '本标的无需缴纳' + depName;
     } else {
-      if (v0.depositWay === '保函或转账') {
+      if (v0.depositWay === '以上全部方式') {
         depBody += kv('方案一（推荐）', provider + '在线申请保函，由保函代替保证金') + kv('方案二', '直接缴纳保证金');
       }
-      if (v0.depositWay === '转账' || v0.depositWay === '保函或转账') {
+      if (v0.depositWay === '转账' || v0.depositWay === '以上全部方式') {
         depBody += orgCard([
           ['开户行', v0.depositBank || '--'],
           ['账户名', v0.depositAccountName || '--'],
@@ -2381,54 +2434,54 @@ export const rules = {
         '<div style="margin-top:8px">' + warn('注：请' + provider + '按本标的公告要求' +
         (v0.depositWay === '电子保函（推荐）'
           ? '在线申请保函'
-          : v0.depositWay === '保函或转账'
+          : v0.depositWay === '以上全部方式'
             ? '在线申请保函或缴纳保证金'
             : '缴纳保证金') +
         '，否则报价无效。') + '</div>';
     }
-    h += secBox(isAuction ? '四、保证金' : '三、保证金', depBody);
+    h += secBox(isAuction ? '四、' + depName : '三、' + depName, depBody);
 
     /* 四、响应文件要求（老系统仅报价类显示本节） */
     if (!isAuction) {
       h += secBox(
         '四、响应文件要求',
-        kv('文件必须上传', v0.responseRequired ? '是' : '否') +
-          (v0.responseRequired ? kv('文件上传说明', v0.responseNote || '—') : '')
+        kv('响应文件', v0.responseRequired ? '必须上传' : '不要求上传') +
+          (v0.responseRequired ? kv('响应文件要求', v0.responseNote || '—') : '')
       );
     }
 
-    /* 五、其他要求及说明（成交原则 + 报价说明，老系统整段红字；优先权人信息不公示，仅公示权利说明） */
+    /* 五、其他要求及说明（成交原则 + 报价说明，老系统整段红字；原承租人信息不公示，仅公示权利说明） */
     const sameTop = v0.winRuleVal === 'score' ? '评分' : '报价';
     let otherBody = '<div>（一）成交原则说明</div>';
     if (isAuction) {
-      /* 2026-11-26 公示口径：在线公开竞价亦可启用原承租人优先权（C-97），同价时按优先权人优先 */
+      /* 2026-11-26 公示口径：在线竞价亦可启用原承租人优先承租权（C-97），同价时按原承租人优先 */
       otherBody += '<p style="color:#3f3d3d">在符合标的公告要求' + em('按报价最高的原则推荐成交') + provider +
         '。如出现两个及以上' + provider + '报价相同且均为最高，' +
-        (v0.priorityRight ? '则' + em('按优先权人优先的原则') + '推荐成交' + provider + '。</p>' : '则由租售方自主选定成交' + provider + '。</p>');
-      /* 2026-11-26 用户裁决：不公示优先权人信息，仅公示其权利说明（与其他内容对齐、不缩进、不特别提醒不公示） */
+        (v0.priorityRight ? '则' + em('按原承租人优先承租的原则') + '推荐成交' + provider + '。</p>' : '则由' + lessorLabel + '自主选定成交' + provider + '。</p>');
+      /* 2026-11-26 用户裁决：不公示原承租人信息，仅公示其权利说明（与其他内容对齐、不缩进、不特别提醒不公示） */
       if (v0.priorityRight) {
-        otherBody += '<div style="color:#3f3d3d">' + em('优先权人权利说明：') + '本标的设置原承租人优先权，' +
-          '优先权人可在竞价过程中按当前最高价等价出价（与最高价一致、不加价）；如出现两个及以上' + provider +
-          '报价相同且均为最高，按优先权人优先的原则推荐成交' + provider + '。</div>';
+        otherBody += '<div style="color:#3f3d3d">' + em('原承租人优先承租权说明：') + '本标的设置原承租人优先承租权，' +
+          '原承租人可在竞价过程中按当前最高价等价出价（与最高价一致、不加价）；如出现两个及以上' + provider +
+          '报价相同且均为最高，按原承租人优先承租的原则推荐成交' + provider + '。</div>';
       }
     } else {
       otherBody +=
         '<p style="color:#3f3d3d">在符合标的公告要求的' + provider + '数量不少于“' + em(v0.minBidders + '家') +
         '”的前提下，按“' + em(v0.winRule) + '”的原则推荐成交' + provider + '。如出现两个及以上' + provider + sameTop +
         '相同且均为最高，' +
-        (v0.priorityRight ? '则' + em('按优先权人优先的原则') + '推荐成交' + provider + '。</p>' : '则由租售方自主选定成交' + provider + '。</p>');
-      /* 2026-11-26 用户裁决：不公示优先权人信息，仅公示其权利说明（与其他内容对齐、不缩进、不特别提醒不公示） */
+        (v0.priorityRight ? '则' + em('按原承租人优先承租的原则') + '推荐成交' + provider + '。</p>' : '则由' + lessorLabel + '自主选定成交' + provider + '。</p>');
+      /* 2026-11-26 用户裁决：不公示原承租人信息，仅公示其权利说明（与其他内容对齐、不缩进、不特别提醒不公示） */
       if (v0.priorityRight) {
-        otherBody += '<div style="color:#3f3d3d">' + em('优先权人权利说明：') + '本标的设置原承租人优先权，' +
-          '如出现两个及以上' + provider + '报价相同且均为最高，按优先权人优先的原则推荐成交' + provider + '。</div>';
+        otherBody += '<div style="color:#3f3d3d">' + em('原承租人优先承租权说明：') + '本标的设置原承租人优先承租权，' +
+          '如出现两个及以上' + provider + '报价相同且均为最高，按原承租人优先承租的原则推荐成交' + provider + '。</div>';
       }
     }
     otherBody += '<p>（二）报价说明</p>';
     if (isAuction) {
       otherBody +=
         '<p style="color:#3f3d3d">本标的采用“' + em(v0.bidText) + '”竞价模式，' + provider +
-        '须在本标的公告规定的报价有效时间段内，在线上传资格及响应文件（不含报价）并完成初始报价后，进入竞价大厅参与多次匿名公开竞价（竞价涨价基数为' +
-        em(money0(v0.step) + '元') + '），每一次报价须按涨价基数的整数倍调增，最后提交的竞价价将作为最终报价。</p>';
+        '须在本标的公告规定的报价有效时间段内，在线上传资格及响应文件（不含报价）并完成初始报价后，进入竞价大厅参与多次匿名公开竞价（加价幅度为' +
+        em(money0(v0.step) + '元') + '），每一次报价须按加价幅度的整数倍调增，最后提交的竞价价将作为最终报价。</p>';
     } else {
       otherBody +=
         '<p style="color:#3f3d3d">本标的采用“' + em(v0.bidText) + '”竞价模式，' + provider +
@@ -2437,12 +2490,12 @@ export const rules = {
     }
     h += secBox('五、其他要求及说明', otherBody);
 
-    /* 六、联系方式（老系统 orgCard：租售执行方 + 租售方；
-       2026-11-26 用户裁决：租售方与执行方一致时只显示租售执行方一张卡，不同时两者都显示） */
+    /* 六、联系方式（老系统 orgCard：受托方 + 出租方/处置方；
+       2026-11-26 用户裁决：出租方/处置方与受托方一致时只显示受托方一张卡，不同时两者都显示） */
     const sameLessor = !String(v0.lessorContact || '').trim();
     h += secBox(
       '六、联系方式',
-      '<div>租售执行方</div>' +
+      '<div>受托方</div>' +
         orgCard([
           ['单位名称', v0.execOrg || '--'],
           ['联系人', ct[0] || '--'],
@@ -2450,7 +2503,7 @@ export const rules = {
         ]) +
         (sameLessor
           ? ''
-          : '<div style="margin-top:20px">租售方</div>' +
+          : '<div style="margin-top:20px">' + lessorLabel + '</div>' +
             orgCard([
               ['单位名称', v0.lessor || '--'],
               ['联系人', (v0.lessorContact || v0.contact).trim().split(/\s+/)[0] || '--'],
@@ -2459,8 +2512,8 @@ export const rules = {
     );
 
     h +=
-      '<div style="margin:10px 0;padding-bottom:10px"><div style="color:#666">' + em('免责声明：') +
-      '租售方、第三方专业服务机构在本页面发布的所有信息必须真实、完整、有效，并对此承担相应的法律责任。</div></div>';
+      '<div style="margin:10px 0;padding-bottom:10px"><div style="color:#666">' + em('责任声明：') +
+      lessorLabel + '、第三方专业服务机构在本页面发布的所有信息必须真实、完整、有效，并对此承担相应的法律责任。</div></div>';
     return h;
   },
 
@@ -2471,7 +2524,7 @@ export const rules = {
   ): { label: string; suffix: string; range: string; from: string; to: string; over: string } | null {
     if (phase === 'ended') return null;
     const map: Record<string, { label: string; suffix: string; range: string; from: string; to: string; over: string }> = {
-      'auction.signup': { label: '距报名截止', suffix: '后截止报名', range: '报名区间', from: 'signup', to: 'signupEndIso', over: '已到报名截止时间（等待资格预审）' },
+      'auction.signup': { label: '距报名截止', suffix: '后截止报名', range: '报名区间', from: 'signup', to: 'signupEndIso', over: '已到报名截止时间（等待资格审核）' },
       'auction.review': { label: '距竞价开始', suffix: '后开始竞价', range: '竞价区间', from: 'start', to: 'startIso', over: '竞价即将开始' },
       'auction.bidding': { label: '距竞价截止', suffix: '后截止竞价', range: '竞价区间', from: 'start', to: 'endIso', over: '已到竞价截止时间（竞拍延时中）' },
       'quote.wait': { label: '距报价开始', suffix: '后开始报价', range: '报价区间', from: 'start', to: 'startIso', over: '报价即将开始' },
@@ -2548,9 +2601,17 @@ export interface TargetView {
   gIdx: number;
   flowMode: FlowMode;
   flowText: string;
+  /** 流转方式术语（2026-12-25 用户裁决 Q1：出租方 / 处置方、竞租方 / 竞买方、竞租保证金 / 竞买保证金…） */
+  terms: ReturnType<typeof flowTerms>;
+  /** 公告类型展示文案：招租公告 / 处置公告 / 变更公告 / 结果公告 */
+  noticeTypeText: string;
+  /** 竞租保证金 / 竞买保证金名称（Q12） */
+  depositName: string;
+  /** 是否缴纳保证金（Q6） */
+  depositRequired: boolean;
   /** 发布项目编号（同批次标的同号；暂存 / 待发布批次为空） */
   groupNo: string;
-  /** 批次级项目名称（透传自 Batch.projectName，豆腐块「项目名称 · 项目号」用，C-104） */
+  /** 批次级项目名称（透传自 Batch.projectName，豆腐块「所属项目：{名称}」用，C-104） */
   projectName: string;
   /** 标的级公告（REQ-V4-03：公告名称默认＝标的名称） */
   noticeName: string;
@@ -2559,7 +2620,7 @@ export interface TargetView {
   execOrg: string;
   publishTime: string;
   contact: string;
-  /** 租售方联系串「姓名　电话」（?sameAsLessor=false 时由发布页录入；空＝与执行方同） */
+  /** 出租方/处置方联系串「姓名　电话」（?sameAsLessor=false 时由发布页录入；空＝与受托方同） */
   lessorContact: string;
   bidMode: BidMode;
   bidText: string;
@@ -2582,7 +2643,7 @@ export interface TargetView {
   end: string;
   startIso: string;
   endIso: string;
-  /** 报价时间模式（仅一次性报价 / 综合评分有值）：pub_notice＝公告发布后即可报价 */
+  /** 报价时间模式（仅一次报价 / 综合评审有值）：pub_notice＝公告发布后即可报价 */
   quoteTimeMode?: 'pub_notice' | 'specified_time';
   /* 竞买要求类字段（公告正文引用，2026-11-11 用户裁决：标的级数据进正文、该标红的标红） */
   depositWay: string;
@@ -2603,10 +2664,10 @@ export interface TargetView {
   leaseMonths: number;
   pricingMode: 'perSqmMonth' | 'perAreaMonth' | 'total';
   floorPriceText: string;
-  /** 最低限价（月租金）＝发布页录入 stockLimit（含计价单位）；最低限价（总价）＝底价公式计算 */
+  /** 底价（月租金）＝发布页录入 stockLimit（含计价单位）；底价（总价）＝底价公式计算 */
   limitRentText: string;
   limitTotalText: string;
-  /** 最低限价（月租金）原始值（底价合计等按 stockLimit 口径计算） */
+  /** 底价（月租金）原始值（底价合计等按 stockLimit 口径计算） */
   stockLimit: number;
   depositText: string;
   step: number;
@@ -2628,6 +2689,9 @@ export interface TargetView {
   phase: Phase;
   cd: ReturnType<typeof rules.cd>;
   endText: string;
+  /** 已结束标的交易结果展示文案（2026-12-25 用户裁决，REQ-137B，豆腐块底部一行）：
+      成交＝「成交方：{竞买方}」，废标＝「废标」，流标＝「流标」；未结束为空串 */
+  resultText: string;
   desc: string;
   descHtml: string;
   records: BidRecord[];
@@ -2643,23 +2707,23 @@ export interface TargetView {
   depositBank: string;
   depositAccountName: string;
   depositAccountNo: string;
-  /** 原承租人优先权启用标记（2026-11-26 用户裁决：优先权人信息不公示，公告仅公示权利说明） */
+  /** 原承租人优先承租权启用标记（2026-11-26 用户裁决：原承租人信息不公示，公告仅公示权利说明） */
   priorityRight: boolean;
   /** 租金递增描述（仅资产租赁且递增时有值） */
   escalationText: string;
   /* 2026-11-26 公示口径新增 */
-  /** 在线公开竞价子模式：standard＝固定期限竞价（到点截止不自动延期）／countdown＝倒计时竞价（无人参与则长期挂网） */
+  /** 在线竞价子模式：standard＝固定期限竞价（到点截止不自动延期）／countdown＝倒计时竞价（无人参与则长期挂网） */
   auctionSubMode: AuctionSubMode;
   /** 倒计时竞价报名倒计时（小时，默认 24） */
   regDuration: number;
-  /** 倒计时竞价资格预审时长（小时，默认 24） */
+  /** 倒计时竞价资格审核时长（小时，默认 24） */
   auditDuration: number;
   /** 竞价时长（小时 / 分钟，发布页录入，缺省 1 小时 0 分钟） */
   quoteHours: number;
   quoteMinutes: number;
   /** 延时周期（分钟，默认 5） */
   delayCycle: number;
-  /** 2026-12-21 C-100 一次性报价自动延期配置（默认否；延期天数正整数、无上限） */
+  /** 2026-12-21 C-100 一次报价自动延期配置（默认否；延期天数正整数、无上限） */
   autoDelay: boolean;
   delayTimeValue: number;
   /** 2026-12-21 C-101 演示：倒计时竞价报名人数（无人报名＝0；缺省演示池 6 家） */
@@ -2703,14 +2767,14 @@ function view(i?: number, gIdx?: number): TargetView {
     else if (cd.to === 'startIso') cdAt = start;
     else cdAt = end;
   }
-  /* 结束文案写明结束环节（2026-11-11 用户口径）：在线公开竞价＝结束竞拍，一次性 / 综合评分＝结束报价；
+  /* 结束文案写明结束环节（2026-11-11 用户口径）：在线竞价＝结束竞拍，一次性 / 综合评审＝结束报价；
      「报名截止、竞价未开始」阶段有「距竞价开始」倒计时，不落到本文案 */
   const endText = t.longTermCancelledAt
     ? isAuction
       ? '已取消长期挂网：报名倒计时已终止'
       : '已取消长期挂网：自动延期已终止'
     : countdownMode
-    ? '长期挂网中：无人参与则不设截止时间'
+    ? '长期挂网中'
     : !cd
     ? '已于 ' + end + (isAuction ? ' 结束竞拍' : ' 结束报价')
     : cdAt + ' ' +
@@ -2749,6 +2813,16 @@ function view(i?: number, gIdx?: number): TargetView {
     dispStatusText = DISP_STATUS_TEXT.process;
   }
 
+  /* 2026-12-25 用户裁决（REQ-137B）：已结束标的豆腐块展示实际交易结果——
+     成交＝「成交方：{成交方}」，废标＝「废标」，流标＝「流标」（取 openResults 实际结果）；
+     非已结束或无结果为空串 */
+  let resultText = '';
+  if (dispStatus === 'ended') {
+    const r = openResults.get(pi, idx);
+    if (r && r.status === '成交') resultText = '成交方：' + (r.buyer || '—');
+    else if (r) resultText = r.status;
+  }
+
   /* C-88 单价制派生：月租金＝单价×面积（按月计费即单价本身）；年租金＝月租金×12 */
   const monthRent = isLease
     ? (t.pricingMode === 'perAreaMonth' ? t.price : t.price * (Number(t.area) || 0))
@@ -2762,9 +2836,13 @@ function view(i?: number, gIdx?: number): TargetView {
     gIdx: pi,
     flowMode: p.flowMode,
     flowText: rules.flowText[p.flowMode],
+    terms: flowTerms(p.flowMode),
+    noticeTypeText: noticeGroup(t.noticeType, p.flowMode),
+    depositName: flowTerms(p.flowMode).deposit,
+    depositRequired: t.depositRequired !== false,
     groupNo: p.groupNo || '',
     projectName: p.projectName || '',
-    noticeName: t.noticeName || t.name,
+    noticeName: noticeTitle(t.noticeName || t.name, p.flowMode),
     noticeType: t.noticeType || '租售公告',
     lessor: p.lessor,
     execOrg: p.execOrg,
@@ -2776,13 +2854,13 @@ function view(i?: number, gIdx?: number): TargetView {
     hasSignup: rules.hasSignup(m),
     showEval: rules.showEval(m),
     evalLocked: rules.evalLocked(m, t.winRule),
-    evaluation: (rules.evalLocked(m, t.winRule) ? 'yes' : t.evaluation) as 'yes' | 'no',
-    evalText: rules.showEval(m)
-      ? rules.evalLocked(m, t.winRule) || t.evaluation === 'yes'
-        ? '启用评审'
-        : '未启用评审'
-      : '不适用（无线上评审）',
-    evalOn: rules.showEval(m) && (rules.evalLocked(m, t.winRule) || t.evaluation === 'yes'),
+    evaluation: (rules.evalLocked(m, t.winRule) ? 'yes' : 'no') as 'yes' | 'no',
+    evalText: rules.evalLocked(m, t.winRule)
+      ? '启用评审'
+      : rules.showEval(m)
+        ? '未启用评审'
+        : '不适用（无线上评审）',
+    evalOn: rules.evalLocked(m, t.winRule),
     winRule: rules.winRule(m, t.winRule),
     winRuleVal: t.winRule === 'score' ? 'score' : 'price',
     timeText: rules.timeText(m),
@@ -2831,8 +2909,8 @@ function view(i?: number, gIdx?: number): TargetView {
           ? money0(t.floorPrice) + (t.pricingMode === 'perAreaMonth' ? ' 元/月' : ' 元/平方米/月')
           : money0(t.floorPrice) + ' 元'
         : '无',
-    /* 最低限价两档（2026-11-25：公告正文改读发布页实际录入——「最低限价（月租金）」＝stockLimit（单位随计价方式），
-       「最低限价（总价）」＝底价公式，与 publish-form.leaseTotal 同式；floorPrice 为评估价，不进公告正文） */
+    /* 底价两档（2026-11-25：公告正文改读发布页实际录入——「底价（月租金）」＝stockLimit（单位随计价方式），
+       「底价（总价）」＝底价公式，与 publish-form.leaseTotal 同式；floorPrice 为评估价，不进公告正文） */
     limitRentText:
       isLease && Number(t.stockLimit)
         ? money0(Number(t.stockLimit)) + (t.pricingMode === 'perAreaMonth' ? ' 元/月' : ' 元/平方米/月')
@@ -2872,8 +2950,8 @@ function view(i?: number, gIdx?: number): TargetView {
         ? '按月计费（月租金 ' + money0(t.price) + '）'
         : '按每平米每月计费（租金单价 ' + money0(t.price) + '/㎡，月租金 ' + money0(monthRent) + '）'
       : '按总价计费',
-    /* 2026-11-26 用户裁决：优先权人信息不公示，仅展示优先权启用与权利说明 */
-    priority: t.priorityRight ? '已启用 · 同价时优先权人优先成交' : '无',
+    /* 2026-11-26 用户裁决：原承租人信息不公示，仅展示优先权启用与权利说明 */
+    priority: t.priorityRight ? '已启用 · 同价时原承租人优先成交' : '无',
     signupAuditEndText: fmt(t.signupAuditEnd || ''),
     /* 转账账户：发布页输入框缺省展示默认账户（DEFAULT_DEPOSIT_ACCOUNT），未改动时落库为空——
        公告正文按发布页实际显示口径取默认账户（2026-11-25 与发布页口径对齐） */
@@ -2893,6 +2971,7 @@ function view(i?: number, gIdx?: number): TargetView {
     phase,
     cd,
     endText,
+    resultText,
     desc: t.desc,
     descHtml: String(t.desc || '')
       .split('。')
@@ -3059,8 +3138,8 @@ export const batches = {
           gIdx: gi,
           tIdx: ti,
           targetNo: t.code,
-          type: noticeGroup(t.noticeType),
-          title: t.noticeName || t.name,
+          type: noticeGroup(t.noticeType, p.flowMode),
+          title: noticeTitle(t.noticeName || t.name, p.flowMode),
           date: String(t.pub || p.publishTime || '').slice(0, 10),
           unit: p.lessor || '',
           groupNo: p.groupNo || '',
@@ -3083,18 +3162,19 @@ export const batches = {
     /* 2026-11-26 用户裁决：不再有「标的结果公告」——主条目恒为该标的的租售公告 */
     const mainDate = String(t.pub || p.publishTime || '').slice(0, 10);
     const projectTitle = p.projectName || t.name;
-    /* 2026-12-21 C-103：项目级租售公告随批次发布自动生成（恒在），正文＝各标的一览表 */
+    const ft = flowTerms(p.flowMode);
+    /* 2026-12-21 C-103：项目级招租 / 处置公告随批次发布自动生成（恒在），正文＝各标的一览表 */
     const list: Omit<RelatedNotice, 'nIdx'>[] = [
       {
         kind: 'projectListing',
-        type: '项目租售公告',
-        title: '「' + projectTitle + '」租售公告',
+        type: '项目' + ft.noticeType,
+        title: p.listingNoticeName || '「' + projectTitle + '」' + ft.noticeType,
         date: mainDate,
       },
       {
         kind: 'listing',
-        type: '租售公告',
-        title: t.noticeName || t.name,
+        type: ft.noticeType,
+        title: noticeTitle(t.noticeName || t.name, p.flowMode),
         date: mainDate,
       },
     ];
@@ -3103,7 +3183,7 @@ export const batches = {
       list.push({
         kind: 'change',
         type: '变更公告',
-        title: '[变更] ' + (t.noticeName || t.name) + '变更公告',
+        title: '[变更] ' + noticeTitle(t.noticeName || t.name, p.flowMode) + '变更公告',
         date: '2026-10-12',
       });
     }
@@ -3114,18 +3194,19 @@ export const batches = {
       list.push({
         kind: 'change',
         type: '变更公告',
-        title: '[延期] ' + (t.noticeName || t.name) + '延期公告（第 ' + latestDelay.round + ' 轮）',
+        title: '[延期] ' + noticeTitle(t.noticeName || t.name, p.flowMode) + '延期公告（第 ' + latestDelay.round + ' 轮）',
         date: latestDelay.at.slice(0, 10),
         delay: latestDelay,
       });
     }
     /* 2026-11-24 用户裁决：项目已发布结果公告（组内任一标的为结果公告 / 全组自动定标已自动发布
-       流标公告）→ 相关公告追加「项目结果公告」条目（2026-12-21 C-103：发布后才显示） */
-    if (p.targets.some((x) => x.noticeType === '结果公告') || failNotices.has(gIdx)) {
+       流标公告）→ 相关公告追加「项目结果公告」条目（2026-12-21 C-103：发布后才显示）；
+       2026-12-24：项目级结果公告发布时落 projectResultPublished 标记，标题支持自定义 resultNoticeName */
+    if (p.projectResultPublished || p.targets.some((x) => x.noticeType === '结果公告') || failNotices.has(gIdx)) {
       list.push({
         kind: 'projectResult',
         type: '项目结果公告',
-        title: '「' + projectTitle + '」项目结果公告',
+        title: p.resultNoticeName || '「' + projectTitle + '」项目结果公告',
         date: mainDate,
       });
     }
@@ -3146,7 +3227,7 @@ export const batches = {
    ========================================================= */
 
 export function getRole(): string {
-  return db().role || '执行方（采购人）';
+  return db().role || '受托方';
 }
 export function setRole(role: string) {
   const d = db();
@@ -3160,7 +3241,7 @@ export function cloneBatch(): Batch {
 
 /* =========================================================
    评审单组结论（C-79：每报价仅一组「通过 / 不通过」+ 不通过原因必填；
-   综合评分模式另录综合得分与评审小组成员名单）
+   综合评审模式另录综合得分与评审小组成员名单）
    V4：key＝标的编号（以标的为单位，REQ-V4-13）；get 不落库（懒演示值），
    save 才持久化，供评审室（进度汇总）与标的评审页（逐条结论）共享。
    ========================================================= */
@@ -3208,13 +3289,13 @@ export interface ReviewBid {
 
 export interface TargetReview {
   rows: ReviewBid[];
-  /** 评审小组成员名单（综合评分模式必填） */
+  /** 评审小组成员名单（综合评审模式必填） */
   members: string[];
 }
 
 /** 标的是否需要评审（启用评审环节的标的才进入评审室流程） */
 export function needEval(t: Target): boolean {
-  return rules.showEval(t.mode) && (rules.evalLocked(t.mode, t.winRule) || t.evaluation === 'yes');
+  return rules.evalLocked(t.mode, t.winRule);
 }
 
 /** 项目编号自动生成（2026-11-24 用户裁决：发布页项目编号非必填，留空自动生成＝现有最大序号 +1，格式沿用 FZ-YYYY-xxx） */
@@ -3312,7 +3393,7 @@ function demoReviewRows(kind: 'none' | 'partial' | 'done'): ReviewBid[] {
     clarifyHistory: [
       {
         round: 1,
-        reason: '投标保证金缴纳凭证未上传，请补传',
+        reason: '竞租保证金/竞买保证金缴纳凭证未上传，请补传',
         start: '2026-10-16 14:20:38', end: '2026-10-17 14:20:38',
         status: 'responded', respondedAt: '2026-10-17 09:05:52',
         response: '已补传转账凭证扫描件，到账时间以银行回单为准。',
@@ -3351,7 +3432,7 @@ export const reviews = {
     const p = db().batches[pIdx];
     if (!p) return 'none';
     if (p.targets.findIndex((t) => needEval(t)) !== tIdx) return 'none';
-    /* 一次性报价启用评审但不评分（2026-11-23 演示口径）：无预置结论，评审结论全部待录入 */
+    /* 一次报价启用评审但不评分（2026-11-23 演示口径）：无预置结论，评审结论全部待录入 */
     const t = p.targets[tIdx];
     if (t && !rules.evalLocked(t.mode, t.winRule)) return 'none';
     return p.reviewAllDone ? 'done' : 'partial';
@@ -3382,8 +3463,8 @@ export const reviews = {
 /* =========================================================
    开标报价与开标结果（C-78 两步定标：开标室工作台 + 标的级开标结果确认页共享）
    key＝项目下标:标的下标；get 不落库（懒演示值），save 才持久化。
-   流标口径按竞价方式确定：在线公开竞价取「报名竞买方数量」，
-   一次性报价 / 综合评分无报名环节取「报价 / 入围竞买方数量」（REQ-25 ④、REQ-67A）。
+   流标口径按竞价方式确定：在线竞价取「报名竞买方数量」，
+   一次报价 / 综合评审无报名环节取「报价 / 入围竞买方数量」（REQ-25 ④、REQ-67A）。
    ========================================================= */
 
 export interface OpenQuote {
@@ -3400,7 +3481,7 @@ export interface OpenQuote {
 
 export interface OpenResult {
   status: '成交' | '废标' | '流标';
-  /** 成交竞买方（仅成交） */
+  /** 成交方（仅成交） */
   buyer?: string;
   /** 成交金额（仅成交） */
   amt?: number;
@@ -3410,11 +3491,11 @@ export interface OpenResult {
   reasons?: Record<string, string>;
   /** 废标 / 流标说明（仅废标 / 流标；废标＝未履约/其他说明，流标＝流标口径说明） */
   resultDesc?: string;
-  /** 委托项目流转（REQ-75）：执行方已「提交给委托方确认」（提交后执行方不可修改，委托方确认后发布 / 不发布） */
+  /** 委托项目流转（REQ-75）：受托方已「提交给委托方确认」（提交后受托方不可修改，委托方确认后发布 / 不发布） */
   submittedToClient?: boolean;
   /** 系统自动定标标记（2026-11-24 用户裁决：非长期挂网且参与人数不足的标的，系统自动完成定标） */
   autoDone?: boolean;
-  /** 2026-12-21 C-101：执行方「取消长期挂网」出具的结果（废标 / 流标；结果公告正文含取消长期挂网说明） */
+  /** 2026-12-21 C-101：受托方「取消长期挂网」出具的结果（废标 / 流标；结果公告正文含取消长期挂网说明） */
   cancelLongTerm?: boolean;
 }
 
@@ -3560,7 +3641,7 @@ export function autoFinalize(pIdx: number): { done: number; publishedFail: boole
     const count = openQuotes(pIdx, i).length;
     const min = v.bidMode === 'auction' ? 1 : t.minBidders;
     const longTerm = v.bidMode === 'auction' && t.auctionSubMode === 'countdown';
-    /* 2026-12-21 C-100：一次性报价启用自动延期且未取消长期挂网的标的，人数不足时走自动延期，不参与自动废标 */
+    /* 2026-12-21 C-100：一次报价启用自动延期且未取消长期挂网的标的，人数不足时走自动延期，不参与自动废标 */
     if (v.bidMode === 'one-time' && t.autoDelay && !t.longTermCancelledAt) return;
     if (!longTerm && count < min) {
       openResults.save(pIdx, i, {
@@ -3590,7 +3671,7 @@ export function autoFinalize(pIdx: number): { done: number; publishedFail: boole
 }
 
 /* =========================================================
-   2026-12-21 C-100 一次性报价 · 自动延期（REQ-26B~26E / SCN-10 / AC-68~72）
+   2026-12-21 C-100 一次报价 · 自动延期（REQ-26B~26E / SCN-10 / AC-68~72）
    ——标的级配置 autoDelay + delayTimeValue（天，正整数、无上限）；
    ——报价截止时参与人数不足且启用自动延期（未取消长期挂网）→ 自动发布 [延期] 公告、
      报价截止顺延 N 天、重新开放报价、保留原报价数据、不执行自动废标；
@@ -3646,12 +3727,12 @@ export function canCancelLongTerm(pIdx: number, tIdx: number): { ok: boolean; re
     return { ok: false, reason: '该标的已出具结果' };
   }
   if (t.mode === 'one-time') {
-    if (!t.autoDelay) return { ok: false, reason: '仅启用自动延期的一次性报价标的可取消长期挂网' };
+    if (!t.autoDelay) return { ok: false, reason: '仅启用自动延期的一次报价标的可取消长期挂网' };
     if (openQuotes(pIdx, tIdx).length > 0) return { ok: false, reason: '当前已有有效报价，不可取消长期挂网' };
     return { ok: true, reason: '' };
   }
   if (t.mode === 'auction') {
-    if (t.auctionSubMode !== 'countdown') return { ok: false, reason: '仅在线公开竞价模式 B（倒计时）可取消长期挂网' };
+    if (t.auctionSubMode !== 'countdown') return { ok: false, reason: '仅在线竞价模式 B（倒计时）可取消长期挂网' };
     if (rules.phaseOf(t) !== 'signup') return { ok: false, reason: '仅报名进行中可取消长期挂网' };
     const signups = t.signupCount == null ? 6 : t.signupCount;
     if (signups > 0) return { ok: false, reason: '当前已有竞买方报名，不可取消长期挂网' };
@@ -3741,18 +3822,18 @@ export const reviewMaterials = {
    管理端发布页结构化预览与门户公告详情共用本函数。
    老系统事实源（用户截图，处置/招租公告详情页）：导语 → 竞卖方案
    → 报名/竞价时间（或报价时间）→ 保证金 → 响应文件要求
-   → 其他要求及说明（成交原则说明 / 报价说明）→ 联系方式（执行方 + 租售方）
-   → 免责声明。
+   → 其他要求及说明（成交原则说明 / 报价说明）→ 联系方式（受托方 + 出租方/处置方）
+   → 责任声明。
    措辞租售域适配（竞卖方案→竞买方案、「采购」语境清除）；
    成交金额口径维持 C-88（租赁＝月租金，处置＝总价）。
    老系统两个发布开关（成交候选人排名表 / 报价竞买方数量公示）由发布页承载
   （REQ-V4-18，2026-11-12 用户裁决：排名表只公示排名 / 竞买方名称，取消价格列）。
-   在线公开竞价固定带延时提示语（与挂牌公告正文同口径）。
+   在线竞价固定带延时提示语（与挂牌公告正文同口径）。
    ========================================================= */
 
 /** 标的底价合计（老系统卡片头红字 totalPrice）：按 C-88 计价方式派生 */
 export function floorTotal(v: TargetView): number {
-  /* 底价（2026-11-25 用户裁决）：租赁＝发布页录入「最低限价（月租金）」stockLimit 按底价公式合计
+  /* 底价（2026-11-25 用户裁决）：租赁＝发布页录入「底价（月租金）」stockLimit 按底价公式合计
      （与 publish-form.leaseTotal 同式）；处置＝起始限价 price。原实现误用报价单价 price */
   const limit = v.pricingMode === 'total' ? Number(v.price) || 0 : Number(v.stockLimit) || 0;
   if (v.pricingMode === 'total') return limit;
@@ -3779,7 +3860,7 @@ export function resultCardStates(
   const n = count == null ? p.targets.length : Math.min(count, p.targets.length);
   return p.targets.slice(0, n).map((t, i) => {
     const v = view(i, pIdx);
-    /* 流标口径最小家数与开标结果确认页一致：在线公开竞价＝系统常量 1 */
+    /* 流标口径最小家数与开标结果确认页一致：在线竞价＝系统常量 1 */
     const min = v.bidMode === 'auction' ? 1 : t.minBidders;
     const tCount = (t.records || []).length;
     const quotes = openQuotes(pIdx, v.idx);
@@ -3791,7 +3872,7 @@ export function resultCardStates(
     /* 未确认：总线无报价记录 → 自动废标演示态（对齐 v2 result-notice 标的 2；
        启用评审标的的 openQuotes 会回退 reviews 演示行，故以报价记录为准；
        2026-11-24：倒计时竞价（长期挂网）无人报价不自动定标，显示为待确认；
-       2026-12-21 C-100：一次性报价启用自动延期且未取消长期挂网的标的，不自动废标，显示为待确认） */
+       2026-12-21 C-100：一次报价启用自动延期且未取消长期挂网的标的，不自动废标，显示为待确认） */
     else if (
       tCount === 0 &&
       !(v.bidMode === 'auction' && t.auctionSubMode === 'countdown') &&
@@ -3815,6 +3896,8 @@ export interface ResultDraft {
   hideCnt: boolean;
   /** 富文本模式下编辑器当前 HTML（structured 模式＝空串，重进按结构化数据重新生成） */
   richHtml: string;
+  /** 项目级结果公告自定义名称（2026-12-24，留空默认派生） */
+  noticeTitle?: string;
   at: string;
 }
 
@@ -3873,12 +3956,12 @@ export const resultNoticeOpts = {
 /** 项目结果公告正文（2026-11-24 用户裁决：相关公告区分标的结果公告 / 项目结果公告，
  *  项目结果公告正文＝项目名称 / 编号 / 发布日期 + 各标的结果一览表；
  *  2026-11-26 用户裁决：导语改「按照本采购项目成交原则」、删尾部免责说明，
- *  项目执行方 / 联系人 / 联系方式显示在标的结果一览表下方（一行一条），
+ *  项目受托方 / 联系人 / 联系方式显示在标的结果一览表下方（一行一条），
  *  发布页自定义富文本（项目级）与门户公告详情同源引用本函数） */
 export function resultProjectBodyHtml(gIdx: number): string {
   const p = db().batches[gIdx] || db().batches[0];
   if (!p) return '<p>暂无公告正文内容。</p>';
-  /* 执行方联系串「姓名　电话」（全角空格分隔，与 resultBodyHtml 联系方式区同口径） */
+  /* 受托方联系串「姓名　电话」（全角空格分隔，与 resultBodyHtml 联系方式区同口径） */
   const ct = String(p.contact || '').trim().split(/\s+/);
   let h =
     '<p>项目名称：' + (p.projectName || '—') + '　　项目编号：' + (p.groupNo || '—') +
@@ -3886,7 +3969,7 @@ export function resultProjectBodyHtml(gIdx: number): string {
     '<p>按照本采购项目成交原则，现将采购结果公示如下：</p>' +
     '<table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse">' +
     '<thead><tr>' +
-    ['标的编号', '标的名称', '竞价方式', '采购结果', '成交竞买方', '成交金额'].map((s) => '<th style="background:#fafafa;font-weight:600">' + s + '</th>').join('') +
+    ['标的编号', '标的名称', '竞价方式', '采购结果', '成交方', '成交金额'].map((s) => '<th style="background:#fafafa;font-weight:600">' + s + '</th>').join('') +
     '</tr></thead><tbody>';
   let hasCancelLT = false;
   resultCardStates(gIdx).forEach((c) => {
@@ -3909,11 +3992,11 @@ export function resultProjectBodyHtml(gIdx: number): string {
   });
   h += '</tbody></table>';
   if (hasCancelLT) {
-    h += '<p style="margin:8px 0 0">说明：标注「取消长期挂网」的标的，系因无人报价（报名），执行方终止自动延期 / 报名倒计时后，按废标（报价类）/ 流标（竞价类）处理。</p>';
+    h += '<p style="margin:8px 0 0">说明：标注「取消长期挂网」的标的，系因无人报价（报名），受托方终止自动延期 / 报名倒计时后，按废标（报价类）/ 流标（竞价类）处理。</p>';
   }
-  /* 项目执行方 / 联系人 / 联系方式（2026-11-26 用户裁决：显示在标的结果一览表下方，一行一条，
+  /* 项目受托方 / 联系人 / 联系方式（2026-11-26 用户裁决：显示在标的结果一览表下方，一行一条，
      标题加粗、字重与一览表表头一致） */
-  h += '<p style="margin:12px 0 0"><span style="font-weight:600">项目执行方：</span>' + (p.execOrg || '—') + '</p>';
+  h += '<p style="margin:12px 0 0"><span style="font-weight:600">项目受托方：</span>' + (p.execOrg || '—') + '</p>';
   h += '<p style="margin:4px 0 0"><span style="font-weight:600">联系人：</span>' + (ct[0] || '—') + '</p>';
   h += '<p style="margin:4px 0 0"><span style="font-weight:600">联系方式：</span>' + (ct.slice(1).join(' ') || '—') + '</p>';
   return h;
@@ -3932,7 +4015,7 @@ export function projectListingBodyHtml(gIdx: number): string {
     '<p>现将本项目各标的公开租售信息汇总公告如下：</p>' +
     '<table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse">' +
     '<thead><tr>' +
-    ['标的编号', '标的名称', '流转方式', '竞价方式', '租赁 / 处置条件', '起始价'].map((s) => '<th style="background:#fafafa;font-weight:600">' + s + '</th>').join('') +
+    ['标的编号', '标的名称', '流转方式', '竞价方式', '租赁 / 处置条件', '底价'].map((s) => '<th style="background:#fafafa;font-weight:600">' + s + '</th>').join('') +
     '</tr></thead><tbody>';
   p.targets.forEach((t, ti) => {
     const v = view(ti, gIdx);
@@ -3944,7 +4027,7 @@ export function projectListingBodyHtml(gIdx: number): string {
       '</td><td>' + cond + '</td><td>' + (v.priceText || '—') + '</td></tr>';
   });
   h += '</tbody></table>';
-  h += '<p style="margin:12px 0 0"><span style="font-weight:600">租售执行方：</span>' + (p.execOrg || '—') + '</p>';
+  h += '<p style="margin:12px 0 0"><span style="font-weight:600">受托方：</span>' + (p.execOrg || '—') + '</p>';
   h += '<p style="margin:4px 0 0"><span style="font-weight:600">联系人：</span>' + (ct[0] || '—') + '</p>';
   h += '<p style="margin:4px 0 0"><span style="font-weight:600">联系方式：</span>' + (ct.slice(1).join(' ') || '—') + '</p>';
   return h;
@@ -3976,13 +4059,13 @@ export function targetIntroHtml(v0: TargetView, floor?: boolean): string {
       cell('租赁时长', v0.leaseMonths + ' ' + red('个月') + (v0.freeRent !== '无' ? '（免租期 ' + v0.freeRent + '）' : '')),
       cell('月租金计价方式', v0.priceModeDesc),
       cell('租金递增', v0.escalationText || '不递增'),
-      cell('最低限价（月租金）', v0.limitRentText ? redUnit(v0.limitRentText) : '无'),
-      cell('最低限价（总价）', v0.limitTotalText ? red(v0.limitTotalText) + red(' 元') : '--')
+      cell('底价（月租金）', v0.limitRentText ? redUnit(v0.limitRentText) : '无'),
+      cell('底价（总价）', v0.limitTotalText ? red(v0.limitTotalText) + red(' 元') : '--')
     );
   } else {
-    cells.push(cell(isAuction ? '竞价起始价' : '最低限价（单价）', redUnit(v0.priceText)));
+    cells.push(cell('底价', redUnit(v0.priceText)));
   }
-  cells.push(cell('保证金金额', v0.depositWay === '无' ? '无' : red(v0.depositText)));
+  cells.push(cell(v0.depositName, v0.depositRequired === false ? '无需缴纳' : red(v0.depositText)));
   if (floor) cells.push(cell('底价合计', red('¥ ' + floorTotal(v0).toLocaleString('zh-CN', { minimumFractionDigits: 2 }) + ' 元')));
   cells.push(cell('标的详情描述', v0.descHtml || '—', true));
   return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 16px">' + cells.join('') + '</div>';
@@ -3991,7 +4074,7 @@ export function targetIntroHtml(v0: TargetView, floor?: boolean): string {
 /** 标的结果信息正文（V4：以标的为单位，入参＝标的视图；REQ-V4-13/14）。
  *  2026-11-26 用户裁决：取消「标的信息」显示（标的信息见标的详情「标的介绍」选项卡），
  *  结构＝结果信息 → 联系方式；联系方式与租售公告同口径（orgCard 卡片，
- *  租售方与执行方一致时只显示租售执行方，不同时两者都显示）；
+ *  出租方/处置方与受托方一致时只显示受托方，不同时两者都显示）；
  *  opt.showRank / showCnt / hideCnt＝发布页公示开关透传（随发布落库，见 resultNoticeOpts） */
 export function resultBodyHtml(v0: TargetView, opt?: { showRank?: boolean; showCnt?: boolean; hideCnt?: boolean }): string {
   if (!v0) return '<p>暂无公告正文内容。</p>';
@@ -4020,11 +4103,11 @@ export function resultBodyHtml(v0: TargetView, opt?: { showRank?: boolean; showC
   /* 一、结果信息（老系统 PackageCard「采购结果信息」段；V4 结果由 openResults 派生） */
   h += secTitle('结果信息');
   if (opt?.showCnt) h += row(cntLabel, quotes.length + ' 家');
-  if (v0.evalOn) h += row('入围拟成交竞买方数量', quotes.filter((q) => q.pass === true).length + ' 家');
-  if (card) h += row('项目要求最少竞买方数量', card.min + ' 家');
+  if (v0.evalOn) h += row('入围拟成交方数量', quotes.filter((q) => q.pass === true).length + ' 家');
+  if (card) h += row('标的要求最少竞买方数量', card.min + ' 家');
   if (st?.kind === 'win') {
     h += row('采购结果', '成交');
-    h += row('成交竞买方', st.result.buyer || '—');
+    h += row('成交方', st.result.buyer || '—');
     h += row('报价时间', st.result.at || '—');
     h += row('成交金额', amt(st.result.amt));
   } else if (st && (st.kind === 'reject' || st.kind === 'fail')) {
@@ -4043,9 +4126,10 @@ export function resultBodyHtml(v0: TargetView, opt?: { showRank?: boolean; showC
   const members = pi > -1 ? reviewMaterials.get(pi).members : [];
   if (members.length) h += row('评审小组成员名单', members.join('、'));
 
-  /* 成交候选人排名（Implements: [REQ-V4-18.2] 仅启用评审 + 成交 + 公示开关开启；
-     排名表只显示排名 / 竞买方名称，取消价格列，2026-11-12 用户裁决） */
-  if (opt?.showRank && v0.evalOn && st?.kind === 'win' && quotes.length) {
+  /* 成交候选人排名（Implements: [REQ-V4-18.2] 仅报价类 + 成交 + 公示开关开启；
+     排名表只显示排名 / 竞买方名称，取消价格列，2026-11-12 用户裁决；
+     2026-12-24：去掉 evalOn 额外门槛，报价最高未启用评审时开关开启同样公示排名） */
+  if (opt?.showRank && st?.kind === 'win' && quotes.length) {
     h += '<div style="margin-top:12px"><div style="color:rgba(0,0,0,.45)">成交候选人排名：</div>' +
       '<div style="color:red;margin:4px 0">备注：排名优先级为：' + (v0.evalOn ? '综合得分更高' : '报价金额更高') + '</div>' +
       '<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;min-width:420px">' +
@@ -4055,7 +4139,7 @@ export function resultBodyHtml(v0: TargetView, opt?: { showRank?: boolean; showC
   }
 
   /* 二、联系方式（2026-11-26 用户裁决：与租售公告同口径 orgCard 卡片；
-     租售方与执行方一致时只显示租售执行方，不同时两者都显示） */
+     出租方/处置方与受托方一致时只显示受托方，不同时两者都显示） */
   const sameLessor = !String(v0.lessorContact || '').trim();
   const orgCard = (title: string, org: string, c: string[]) =>
     '<div style="margin-top:10px"><div>' + title + '</div>' +
@@ -4068,9 +4152,9 @@ export function resultBodyHtml(v0: TargetView, opt?: { showRank?: boolean; showC
     '<span style="color:#3f3d3d;padding-left:10px">' + (c.slice(1).join(' ') || '--') + '</span></div>' +
     '</div></div>';
   h += secTitle('联系方式');
-  h += orgCard('租售执行方', v0.execOrg, ct);
+  h += orgCard('受托方', v0.execOrg, ct);
   if (!sameLessor) {
-    h += orgCard('租售方', v0.lessor, String(v0.lessorContact || v0.contact).trim().split(/\s+/));
+    h += orgCard(flowTerms(v0.flowMode).lessor, v0.lessor, String(v0.lessorContact || v0.contact).trim().split(/\s+/));
   }
   return h;
 }
@@ -4078,7 +4162,7 @@ export function resultBodyHtml(v0: TargetView, opt?: { showRank?: boolean; showC
 /* =========================================================
    成交通知书（Implements: [REQ-150~156][C-90][C-91]）
    结果公告发布后按成交标的自动创建（状态＝暂存）；
-   执行方 编辑（生成方式/标题/部门落款/落款日期）→ 签章发放页
+   受托方 编辑（生成方式/标题/部门落款/落款日期）→ 签章发放页
    （在线签订=亲笔签电子印章 / 线下签订后上传）→「发布通知书」（可撤回 / 重签）；
    竞买方「领取通知书」→ 领取页进入即自动领取并下载（REQ-154，C-91）。
    V4：key＝标的编号（以标的为单位）；发布 / 写操作持久化，已发布结果公告的
@@ -4088,7 +4172,7 @@ export function resultBodyHtml(v0: TargetView, opt?: { showRank?: boolean; showC
 export type AwardState = 'save' | 'waitIssue' | 'issued' | 'received' | 'void';
 
 export const AWARD_STATE_TEXT: Record<AwardState, string> = {
-  save: '暂存',
+  save: '保存草稿',
   waitIssue: '待发放',
   issued: '已发放（待领取）',
   received: '已领取',
@@ -4103,7 +4187,7 @@ export interface AwardNotice {
   generationMode: 'system' | 'upload';
   /** 自行上传的电子档文件名（generationMode=upload） */
   uploadName?: string;
-  /** 是否包含部门落款（REQ-151，C-91）；关闭时落款＝执行方 */
+  /** 是否包含部门落款（REQ-151，C-91）；关闭时落款＝受托方 */
   hasDeptSign: boolean;
   /** 落款部门名称（hasDeptSign 时必填） */
   deptName?: string;
@@ -4251,7 +4335,7 @@ export const awards = {
     write(d);
     return next;
   },
-  /** 跨批次列表（执行方 / 供应商共用；含作废历史行） */
+  /** 跨批次列表（受托方 / 竞租方/竞买方共用；含作废历史行） */
   list(): AwardRow[] {
     const d = db();
     const out: AwardRow[] = [];

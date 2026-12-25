@@ -15,7 +15,12 @@ import { ConfigProvider } from 'antd';
 import 'antd/dist/antd.css';
 import './antd-theme.css';
 import zhCN from 'antd/lib/locale/zh_CN';
+/* 2026-12-25 用户裁决：全部时间/日期选择改用 antd DatePicker —— 日历面板中文需 moment 中文语言包 */
+import moment from 'moment';
+import 'moment/locale/zh-cn';
 import { App } from './App';
+
+moment.locale('zh-cn');
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <ConfigProvider locale={zhCN}>

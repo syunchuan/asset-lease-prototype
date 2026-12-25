@@ -169,7 +169,7 @@ export function PortalHomePage() {
         >
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 40, color: '#fff' }}>
             <div style={{ fontSize: 26, fontWeight: 700, lineHeight: '36px' }}>渝中区国有闲置资产<br />专场租售</div>
-            <div style={{ marginTop: 12, fontSize: 14, opacity: 0.9 }}>商铺 · 写字楼 · 厂房 · 设备 · 车辆　|　在线公开竞价，全程留痕</div>
+            <div style={{ marginTop: 12, fontSize: 14, opacity: 0.9 }}>商铺 · 写字楼 · 厂房 · 设备 · 车辆　|　在线竞价，全程留痕</div>
             <div style={{ marginTop: 24 }}>
               <Button
                 style={{ background: '#fff', color: PRIMARY, height: 40, padding: '0 24px', fontSize: 15, border: 'none' }}
@@ -189,7 +189,7 @@ export function PortalHomePage() {
         <aside style={{ flex: '0 0 280px', display: 'grid', gridTemplateRows: 'repeat(5, 1fr)', gap: 12 }}>
           {[
             { t: '发起租售', d: '企业用户', url: '/admin/fill-information', ico: '🏠' },
-            { t: '竞买方入驻', d: '法人企业', url: '', ico: '🏢' },
+            { t: '竞租方/竞买方入驻', d: '法人企业', url: '', ico: '🏢' },
             { t: '自然人注册', d: '个人用户', url: '', ico: '👤' },
             { t: '三方机构入驻', d: '代理 / 服务机构', url: '', ico: '🤝' },
             { t: '登录', d: '平台统一登录', url: '', ico: '🔑' },

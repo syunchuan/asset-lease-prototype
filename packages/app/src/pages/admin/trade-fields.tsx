@@ -1,15 +1,16 @@
 /* =========================================================
    交易表单共用字段单源（发布页 publish-form / 补遗页 Addendum 共用）
    2026-11-26 用户裁决封装：发布页与补遗页的「报名开始时间 / 报名倒计时 /
-   资格预审时长 / 竞价时长 / 延时周期 / 标的图片上传」等字段组件在此单源维护，
+   资格审核时长 / 竞价时长 / 延时周期 / 标的图片上传」等字段组件在此单源维护，
    公示口径、样式或文案调整只改本文件，两页自动同步。
    布局复用发布页 FormItem（160px 标签 + 右输入），补遗页直接获得同视觉。
    值回调采用细粒度 patch（TradePatch），由调用方自行映射到各自的状态/总线。
    ========================================================= */
 
 import React from 'react';
-import { Alert, Input, InputNumber, Radio } from 'antd';
+import { Alert, InputNumber, Radio } from 'antd';
 import { FormItem } from './publish-form';
+import { DateTimeField } from './datetime-fields';
 
 /** 共用时间字段的值补丁（均为 Target 的时间相关字段子集） */
 export type TradePatch = {
@@ -30,6 +31,7 @@ export function SignupStartFields({
   onChange,
   error,
   fieldId,
+  before,
 }: {
   mode?: string;
   start?: string;
@@ -38,6 +40,8 @@ export function SignupStartFields({
   /** 校验错误（仅发布页「下一步」校验态使用） */
   error?: string;
   fieldId?: string;
+  /** 报名截止时间（2026-12-25 用户裁决：自定义报名开始时间须早于报名截止时间，日历面板直接禁选） */
+  before?: string;
 }) {
   return (
     <>
@@ -54,14 +58,14 @@ export function SignupStartFields({
       </FormItem>
       {(mode || 'publish') === 'custom' && (
         <FormItem label="自定义报名开始时间" required disabled={disabled} error={error} fieldId={fieldId}>
-          <Input type="datetime-local" style={{ maxWidth: 260 }} value={start} disabled={disabled} title="须早于报名截止时间" onChange={(e) => onChange({ signupStart: e.target.value })} />
+          <DateTimeField value={start} sep="T" before={before} disabled={disabled} title="须早于报名截止时间" onChange={(v) => onChange({ signupStart: v })} />
         </FormItem>
       )}
     </>
   );
 }
 
-/** 倒计时竞价〔长期挂网〕报名设置：报名倒计时 + 资格预审时长（2026-11-26 用户裁决新增） */
+/** 倒计时竞价〔长期挂网〕报名设置：报名倒计时 + 资格审核时长（2026-11-26 用户裁决新增） */
 export function RegCountdownFields({
   regDuration,
   auditDuration,
@@ -87,9 +91,9 @@ export function RegCountdownFields({
         </div>
       </FormItem>
       <FormItem
-        label="资格预审时长"
+        label="资格审核时长"
         required
-        help="报名倒计时结束后自动开始资格预审，持续此时长；预审结束后自动开始竞价；默认 24 小时"
+        help="报名倒计时结束后自动开始资格审核，持续此时长；预审结束后自动开始竞价；默认 24 小时"
         disabled={disabled}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 260 }}>
@@ -131,7 +135,7 @@ export function CountdownBidFields({
       <FormItem
         label="竞价时长"
         required
-        help="资格预审结束后自动开始竞价，持续此时长；不能短于 1 小时"
+        help="资格审核结束后自动开始竞价，持续此时长；不能短于 1 小时"
         disabled={disabled}
         error={error}
         fieldId={fieldId}
@@ -158,7 +162,7 @@ export function CountdownBidFields({
         type="info"
         showIcon
         style={{ marginLeft: 160, maxWidth: 720, marginBottom: 12 }}
-        message={<>倒计时模式下<b>不设置</b>竞价开始与截止时间：资格预审结束后自动开始竞价；<b>竞价截止时点以竞价倒计时所产生的延时时间为最终结束时间</b>；无人报名时本标的长期挂网。</>}
+        message={<>倒计时模式下<b>不设置</b>竞价开始与截止时间：资格审核结束后自动开始竞价；<b>竞价截止时点以竞价倒计时所产生的延时时间为最终结束时间</b>；无人报名时本标的长期挂网。</>}
       />
     </>
   );
@@ -222,7 +226,7 @@ export function TargetImagesFields({
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#1677ff',
+            color: '#1890ff',
             cursor: disabled ? 'not-allowed' : 'pointer',
           }}
         >

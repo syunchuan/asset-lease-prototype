@@ -54,7 +54,6 @@ export function AttachmentPreview({
       >
         <div style={{ fontSize: 40 }}>📄</div>
         <div>{name}</div>
-        <div style={{ fontSize: 12 }}>文件内容由后端文件服务渲染（原型以占位示意）</div>
       </div>
     </Modal>
   );

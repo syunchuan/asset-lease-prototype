@@ -3,7 +3,7 @@
    取消，明细整合进标的详情页的「报名列表」「报价列表」，共用本文件数据派生）
    数据口径（与既有流程页同源，不另立名单）：
    - 报价明细 = openQuotes(pIdx, tIdx)，与开标结果确认页一致
-   - 报名明细 = makeSignups(tIdx)，与报名管理 / 资格预审页一致
+   - 报名明细 = makeSignups(tIdx)，与报名管理 / 资格审核页一致
    紧急联系电话、资格文件、响应文件、保证金凭证、审核记录为演示派生值，
    不写入 domain 总线（后端返回真实数据后替换本文件）。
    ========================================================= */
@@ -36,7 +36,7 @@ export function FileBar({ files, empty }: { files: string[]; empty: string }) {
               border: '1px solid #e8e8e8', borderRadius: 4, background: '#fafafa', fontSize: 12,
             }}
           >
-            <span style={{ color: '#1677ff' }}>📄</span>
+            <span style={{ color: '#1890ff' }}>📄</span>
             <a onClick={() => setPreview(f)}>{f}</a>
             <a onClick={() => downloadDemoFile(f)} style={{ color: 'rgba(0,0,0,.45)' }}>下载</a>
           </span>
@@ -72,7 +72,7 @@ export function MaterialBar({
               border: '1px solid #e8e8e8', borderRadius: 4, background: '#fafafa', fontSize: 12,
             }}
           >
-            <span style={{ color: '#1677ff' }}>📄</span>
+            <span style={{ color: '#1890ff' }}>📄</span>
             <span style={{ color: 'rgba(0,0,0,.55)' }}>{f.req}</span>
             <span style={{ color: 'rgba(0,0,0,.25)' }}>·</span>
             <a onClick={() => setPreview(f.name)}>{f.name}</a>
@@ -90,7 +90,7 @@ export function MaterialBar({
   );
 }
 
-/* ---------- 报价明细数据（按竞买方聚合；auction 多次出价取最高价） ---------- */
+/* ---------- 报价明细数据（按竞租方/竞买方聚合；auction 多次出价取最高价） ---------- */
 
 const LINK_TELS = ['023-6388 1201', '023-6772 3088', '023-6890 4156', '023-6361 7720'];
 
@@ -108,7 +108,7 @@ export interface QuoteBuyerDetail {
   responseFiles: string[];
 }
 
-/** 资格文件的演示文件名（竞买方自命名，含义以材料项为准） */
+/** 资格文件的演示文件名（竞租方/竞买方自命名，含义以材料项为准） */
 const REQ_DEMO_FILE: Record<string, string> = {
   '营业执照（副本）': '微信图片_20261005101233.jpg',
   法定代表人身份证明: '扫描件(1).pdf',
@@ -139,7 +139,7 @@ export function quoteBuyers(pIdx: number, v: TargetView): QuoteBuyerDetail[] {
           name: REQ_DEMO_FILE[it.label] || it.label + '.pdf',
           size: it.required ? '642 KB' : '5.6 MB',
         })),
-        responseFiles: v.responseRequired ? ['投标（响应）文件.pdf'] : [],
+        responseFiles: v.responseRequired ? ['响应文件.pdf'] : [],
       });
       return;
     }
@@ -153,7 +153,7 @@ export function quoteBuyers(pIdx: number, v: TargetView): QuoteBuyerDetail[] {
   return Array.from(map.values()).sort((a, b) => b.maxAmt - a.maxAmt);
 }
 
-/* ---------- 报名明细数据（在资格预审名单上补齐报名明细字段） ---------- */
+/* ---------- 报名明细数据（在资格审核名单上补齐报名明细字段） ---------- */
 
 export interface SignupDetail extends SignupRow {
   contact: string;
@@ -234,7 +234,7 @@ export function FieldGrid({ items, cols = 4 }: { items: { label: string; value: 
   );
 }
 
-/* ---------- 报名详情抽屉正文（2026-11-12 用户裁决：资格预审页与标的详情页共用同一抽屉） ---------- */
+/* ---------- 报名详情抽屉正文（2026-11-12 用户裁决：资格审核页与标的详情页共用同一抽屉） ---------- */
 
 /** 报名详情正文：字段区一行一条 + 保证金凭证 / 资质附件 / 响应文件 / 审核记录；extra 追加标的详情页专属的出价记录等 */
 export function SignupDetailBody({ s, extra }: { s: SignupDetail; extra?: React.ReactNode }) {
@@ -244,7 +244,7 @@ export function SignupDetailBody({ s, extra }: { s: SignupDetail; extra?: React.
       <FieldGrid
         cols={1}
         items={[
-          { label: '竞买方', value: s.name + '（' + s.kind + '）' },
+          { label: '竞租方/竞买方', value: s.name + '（' + s.kind + '）' },
           { label: '联系人', value: s.contact },
           { label: '联系电话', value: s.phone },
           { label: '紧急联系电话', value: s.linkTels },
@@ -259,14 +259,14 @@ export function SignupDetailBody({ s, extra }: { s: SignupDetail; extra?: React.
       </div>
       <div style={{ marginTop: 16 }}>
         <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 6 }}>资质附件（材料名称 · 文件名）</div>
-        <MaterialBar kind={s.kind} files={s.files} empty="执行方无竞买方必传资格要求" />
+        <MaterialBar kind={s.kind} files={s.files} empty="受托方无竞租方/竞买方必传资格要求" />
       </div>
       {(s.respFiles.length > 0 || s.respRequired) && (
         <div style={{ marginTop: 16 }}>
           <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 6 }}>响应文件</div>
           <FileBar
             files={s.respFiles.map((f) => f.name)}
-            empty={s.respRequired ? '响应文件（必传，未上传）' : '执行方无响应文件要求'}
+            empty={s.respRequired ? '响应文件（必传，未上传）' : '受托方无响应文件要求'}
           />
         </div>
       )}

@@ -5,7 +5,7 @@
    - 头部（标的名称 / 编号 / 项目编号 / 状态 / 操作组 / 步骤条）按标的与分组状态派生
    - 标的信息（合并原「标的信息」与「标的详情」，去重字段）/
      报名列表·报价列表（2026-11-11 用户裁决：取消独立详情页，整合进本页，
-     分页表格 + 「详情」按钮抽屉；在线公开竞价开标后在报名列表显示最终报价）/
+     分页表格 + 「详情」按钮抽屉；在线竞价开标后在报名列表显示最终报价）/
      公告列表（batches.relatedNotices 按标的）/ 流转记录
    ========================================================= */
 
@@ -41,11 +41,11 @@ const RECORD_HIDDEN = new Set(['暂存', '待发布需求公告', '作废']);
 
 /** 分组状态 → 详情页操作组（2026-11-11 用户裁决：评审 / 确定开标结果直达单标的页） */
 const OPS_BY_STATUS: Record<string, string[]> = {
-  已发布需求公告: ['补遗', '取消公告', '资格预审', '流转记录'],
-  报名待审核: ['资格预审', '补遗', '流转记录'],
+  已发布需求公告: ['补遗', '取消公告', '资格审核', '流转记录'],
+  报名待审核: ['资格审核', '补遗', '流转记录'],
   竞价中: ['补遗', '流转记录'],
-  /* 在线公开竞价定标环节（2026-11-12 用户裁决）：无评审环节，直接确定开标结果 */
-  待确认竞价结果: ['确定开标结果', '流转记录'],
+  /* 在线竞价定标环节（2026-11-12 用户裁决）：无评审环节，定标文案按竞价方式派生（§13.4 第 8 条） */
+  待确认竞价结果: ['确定竞价结果', '流转记录'],
   待确认开标结果: ['进入评审', '确定开标结果', '流转记录'],
   待发布结果: ['进入评审', '确定开标结果', '流转记录'],
   已发布结果公告: ['流转记录', '打印执行证明报告'],
@@ -55,12 +55,17 @@ const OPS_BY_STATUS: Record<string, string[]> = {
 
 const OP_MAP: Record<string, string> = {
   补遗: '/admin/addendum',
-  取消公告: '/admin/addendum?type=cancel',
-  资格预审: '/admin/registration',
+  更正: '/admin/addendum',
+  延期: '/admin/addendum',
+  取消: '/admin/addendum',
+  取消公告: '/admin/addendum',
+  资格审核: '/admin/registration',
   进入评审: '/admin/review-target',
   确定开标结果: '/admin/open-result',
+  确定竞价结果: '/admin/open-result',
   重新发起: '/admin/fill-information?copy=1',
 };
+const OP_ADD_TYPE: Record<string, string> = { 补遗: 'fix', 更正: 'fix', 延期: 'late', 取消: 'cancel', 取消公告: 'cancel' };
 
 /* 需要标的上下文的目标页：跳转时补 ?no=<标的编号>&t=<标的下标> */
 const TARGET_SCOPED = new Set([
@@ -87,7 +92,7 @@ function Block({ title, extra, children }: { title: string; extra?: React.ReactN
 function SubTitle({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '18px 0 12px', fontSize: 14, fontWeight: 600, ...style }}>
-      <span style={{ width: 3, height: 14, background: '#1677ff', borderRadius: 2 }} />
+      <span style={{ width: 3, height: 14, background: '#1890ff', borderRadius: 2 }} />
       {children}
     </div>
   );
@@ -129,6 +134,7 @@ export function ProjectDetailPage() {
 
   /* 标的视图（V4：详情页只承载当前标的，REQ-V4-11） */
   const v: TargetView = batch.view(tIdx, gIdx);
+  const PT = v.terms.party;
 
   /* 展示状态：分组状态优先（演示行口径），缺省按标的展示状态派生 */
   const stText = row?.status || v.statusText;
@@ -137,11 +143,11 @@ export function ProjectDetailPage() {
   /* 步骤条：按标的竞价方式 × 是否启用评审派生 */
   const bidMode = row?.bid ? rules.modeOfText(row.bid) : v.bidMode;
   const evalOn = rules.showEval(bidMode) && (rules.evalLocked(bidMode) || v.evalOn);
-  const steps = rules.flowSteps(bidMode, evalOn);
-  const stepDone = row ? rules.flowStepDone(bidMode, evalOn, row.status) : v.status === 'ended' ? steps.length : 2;
-  const opsBase = (row ? OPS_BY_STATUS[row.status] || ['流转记录'] : ['补遗', '取消公告', '资格预审', '流转记录'])
+  const steps = rules.flowSteps(bidMode, evalOn, v.flowMode);
+  const stepDone = row ? rules.flowStepDone(bidMode, evalOn, row.status, v.flowMode) : v.status === 'ended' ? steps.length : 2;
+  const opsBase = (row ? OPS_BY_STATUS[row.status] || ['流转记录'] : ['补遗', '取消公告', '资格审核', '流转记录'])
     .filter((label) => label !== '进入评审室' || evalOn);
-  /* 2026-12-21 C-101：仅满足「一次性报价启用自动延期且无人报价」或「倒计时竞价报名进行中且无人报名」时显示取消长期挂网 */
+  /* 2026-12-21 C-101：仅满足「一次报价启用自动延期且无人报价」或「倒计时竞价报名进行中且无人报名」时显示取消长期挂网 */
   const ops = canCancelLongTerm(gIdx, tIdx).ok ? [...opsBase, '取消长期挂网'] : opsBase;
 
   /* 开标门控：开标后才可查看报价明细（用户口径 2026-11-11，关联 REQ-128） */
@@ -149,20 +155,20 @@ export function ProjectDetailPage() {
   const bidOpened = row ? !BID_NOT_STARTED.has(row.status) && row.status !== '竞价中' : v.status === 'ended';
 
   /* 报名 / 报价明细（2026-11-11 用户裁决：取消报价详情 / 报名详情独立页，整合进本页）
-     报名列表＝在线公开竞价且已发布公告；报价列表＝其余竞价方式且开标后；
-     在线公开竞价开标后在报名列表直接显示最终报价 */
+     报名列表＝在线竞价且已发布公告；报价列表＝其余竞价方式且开标后；
+     在线竞价开标后在报名列表直接显示最终报价 */
   const showSignup = isAuction && (!row || !RECORD_HIDDEN.has(row.status));
   const showQuoteList = !isAuction && bidOpened;
   const signups = showSignup ? signupDetails(v) : [];
   const buyers = bidOpened ? quoteBuyers(gIdx, v) : [];
-  /* 演示数据按序对齐（报名池与报价池非同源；接真实后端后按竞买方 ID 关联） */
+  /* 演示数据按序对齐（报名池与报价池非同源；接真实后端后按竞租方/竞买方 ID 关联） */
   const buyerAt = (i: number) => buyers[i];
 
   /* 详情抽屉（2026-11-11 用户裁决：报名 / 报价明细由展开行改为「详情」按钮 + 右侧抽屉，
      抽屉完整保留原展开行明细，仅做排版分区） */
   const [detail, setDetail] = useState<{ kind: 'signup' | 'quote'; idx: number } | null>(null);
 
-  /* 抽屉正文：报名明细（2026-11-12 用户裁决：与资格预审页共用 SignupDetailBody；
+  /* 抽屉正文：报名明细（2026-11-12 用户裁决：与资格审核页共用 SignupDetailBody；
      出价记录为本页专属，经 extra 注入） */
   const signupBody = (s: SignupDetail, i: number) => (
     <SignupDetailBody
@@ -211,12 +217,12 @@ export function ProjectDetailPage() {
       />
       {/* 2026-11-12 用户裁决：资格文件附件与响应文件纵向分块，不并排 */}
       <div style={{ marginTop: 16 }}>
-        <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 6 }}>竞买方资格文件附件（材料名称 · 文件名）</div>
-        <MaterialBar kind={b.kind} files={b.requalFiles} empty="执行方无竞买方必传资格要求" />
+        <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 6 }}>{PT}资格文件附件（材料名称 · 文件名）</div>
+        <MaterialBar kind={b.kind} files={b.requalFiles} empty={`受托方无${PT}必传资格要求`} />
       </div>
       <div style={{ marginTop: 16 }}>
-        <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 6 }}>投标（响应）文件</div>
-        <FileBar files={b.responseFiles} empty={v.responseRequired ? '暂无附件' : '执行方无响应文件要求'} />
+        <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 6 }}>响应文件</div>
+        <FileBar files={b.responseFiles} empty={v.responseRequired ? '暂无附件' : '受托方无响应文件要求'} />
       </div>
       {b.bids.length > 1 && (
         <div style={{ marginTop: 16 }}>
@@ -261,12 +267,19 @@ export function ProjectDetailPage() {
           : '已取消长期挂网：自动延期已终止，按废标处理，正在进入结果公告发布页',
       );
       /* 结果公告发布页属于流程页：按既有跳转口径在当前页内进入 */
-      go(navigate, '/admin/result-notice?no=' + v.code + '&scope=target');
+      go(navigate, '/admin/result-notice?no=' + v.code + '&scope=target&lock=target');
       return;
     }
     const url = OP_MAP[label];
     if (!url) return;
-    go(navigate, TARGET_SCOPED.has(url) ? url + '?no=' + v.code + '&t=' + tIdx : url);
+    const q: string[] = [];
+    if (TARGET_SCOPED.has(url)) q.push('no=' + v.code, 't=' + tIdx);
+    if (url === '/admin/addendum') {
+      const tp = OP_ADD_TYPE[label];
+      if (tp) q.push('type=' + tp);
+      q.push('from=target');
+    }
+    go(navigate, q.length ? url + '?' + q.join('&') : url);
   };
 
   /* 该标的的公告（挂牌 / 变更 / 结果，按标的维度，D-4） */
@@ -295,10 +308,14 @@ export function ProjectDetailPage() {
       <div style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, padding: 16, marginBottom: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
+            {/* 2026-12-24：标的详情顶部展示批次级项目名称 · 项目号（D-29/C-104 口径同步管理端） */}
+            <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>
+              {[p?.projectName, v.groupNo].filter(Boolean).join(' · ')}
+            </div>
             <div style={{ fontSize: 18, fontWeight: 600 }}>{v.name}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>标的编号 {v.code}</span>
-              <span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>项目编号 {v.groupNo || '—'}</span>
+              <span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>分组编号 {v.groupNo || '—'}</span>
               <Tag>{v.flowText}</Tag>
               <Tag>{v.bidText}</Tag>
               {v.city && <Tag>{v.city}</Tag>}
@@ -324,12 +341,12 @@ export function ProjectDetailPage() {
           {steps.map((label, i) => {
             const done = i < stepDone;
             return (
-              <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 6, color: done ? '#1677ff' : 'rgba(0,0,0,.45)' }}>
+              <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 6, color: done ? '#1890ff' : 'rgba(0,0,0,.45)' }}>
                 <span
                   style={{
                     display: 'inline-flex', width: 22, height: 22, borderRadius: '50%', fontSize: 12,
                     alignItems: 'center', justifyContent: 'center',
-                    background: done ? '#1677ff' : '#f0f0f0', color: done ? '#fff' : 'rgba(0,0,0,.45)',
+                    background: done ? '#1890ff' : '#f0f0f0', color: done ? '#fff' : 'rgba(0,0,0,.45)',
                   }}
                 >
                   {done ? '✓' : i + 1}
@@ -351,12 +368,12 @@ export function ProjectDetailPage() {
           cols={4}
           items={[
             ['流转方式', v.flowText],
-            ['租售执行方', v.execOrg],
-            ['是否与租售方一致', p.sameAsLessor === false ? '否' : '是'],
-            ...(p.sameAsLessor === false ? ([['租售方', v.lessor]] as KV[]) : []),
-            ['执行方联系人', v.contact || '张明'],
-            ['执行方联系座机', p.execContactTel || '023-6385 2210'],
-            ['执行方联系手机号', p.execContactPhone || '138 8300 1021'],
+            ['受托方', v.execOrg],
+            ['是否与' + v.terms.lessor + '一致', p.sameAsLessor === false ? '否' : '是'],
+            ...(p.sameAsLessor === false ? ([[v.terms.lessor, v.lessor]] as KV[]) : []),
+            ['受托方联系人', v.contact || '张明'],
+            ['受托方联系座机', p.execContactTel || '023-6385 2210'],
+            ['受托方联系手机号', p.execContactPhone || '138 8300 1021'],
             ...(p.agentOrg ? ([['代理机构', p.agentOrg]] as KV[]) : []),
           ]}
         />
@@ -365,8 +382,8 @@ export function ProjectDetailPage() {
           style={{ marginTop: 12 }}
           cols={4}
           items={[
-            ['保证金缴纳方式', v.depositWay],
-            ...(v.depositWay !== '无'
+            [v.terms.deposit + '缴纳方式', v.depositWay],
+            ...(v.depositRequired
               ? ([
                   ['开户行', p.depositBank || '中国工商银行重庆解放碑支行'],
                   ['账户名', p.depositAccountName || '重庆市渝中区机关事务管理局'],
@@ -390,7 +407,7 @@ export function ProjectDetailPage() {
           ]}
         />
         <div style={{ marginTop: 14, fontSize: 13 }}>
-          <div style={{ color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>标的描述（富文本）：</div>
+          <div style={{ color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>标的描述：</div>
           <div style={{ lineHeight: '22px' }} dangerouslySetInnerHTML={{ __html: v.descHtml }} />
         </div>
 
@@ -413,7 +430,7 @@ export function ProjectDetailPage() {
             ...(!isAuction
               ? ([
                   ['报价时间模式', v.quoteTimeMode === 'specified_time' ? '指定时间范围内报价' : '公告发布后即可报价'],
-                  /* 2026-12-21 C-100：自动延期标的级配置（仅一次性报价 / 综合评分） */
+                  /* 2026-12-21 C-100：自动延期标的级配置（仅一次报价 / 综合评审） */
                   ['是否启用自动延期', raw.autoDelay ? '是' : '否'],
                   ['延期时间（天）', raw.autoDelay ? String(raw.delayTimeValue ?? '—') : '—'],
                   ...(raw.longTermCancelledAt
@@ -437,11 +454,11 @@ export function ProjectDetailPage() {
             ] as KV),
             ...(isAuction
               ? ([
-                  /* 2026-11-26 用户裁决：长期挂网公示报名倒计时 / 资格预审时长；延时周期取标的实设值 */
+                  /* 2026-11-26 用户裁决：长期挂网公示报名倒计时 / 资格审核时长；延时周期取标的实设值 */
                   ...(raw.auctionSubMode === 'countdown'
                     ? ([
                         ['报名倒计时', (raw.regDuration ?? 24) + ' 小时'],
-                        ['资格预审时长', (raw.auditDuration ?? 24) + ' 小时'],
+                        ['资格审核时长', (raw.auditDuration ?? 24) + ' 小时'],
                       ] as KV[])
                     : []),
                   ...(raw.longTermCancelledAt
@@ -449,29 +466,28 @@ export function ProjectDetailPage() {
                     : []),
                   ['竞价时长', (raw.quoteHours ?? 1) + ' 小时 ' + (raw.quoteMinutes ?? 0) + ' 分钟'],
                   ['延时周期', (raw.delayCycle ?? 5) + ' 分钟（竞价结束前一个延时周期内出价则顺延一个延时周期）'],
-                  ['成交原则', '至少一人报名一人出价，且满足成交条件；报价最高成为竞买方'],
+                  ['成交原则', `至少一人报名一人出价，且满足成交条件；报价最高成为${PT}`],
                   ['成交方式', v.winRule],
                 ] as KV[])
               : []),
           ]}
         />
 
-        {/* 2.5 成交规则（仅一次性报价 / 综合评分；在线公开竞价的成交原则·成交方式在时间设置内，与发布页一致） */}
+        {/* 2.5 成交规则（仅一次报价 / 综合评审；在线竞价的成交原则·成交方式在时间设置内，与发布页一致） */}
         {!isAuction && (
           <>
             <SubTitle>成交规则</SubTitle>
             <KVGrid
               cols={4}
               items={[
-                ['参与且满足要求竞买方（不少于）', v.minBidders + ' 家'],
-                ['是否存在评审环节', v.evalText],
-                ['响应文件是否必须上传', v.responseRequired ? '是' : '否'],
+                [`参与且满足要求${PT}（不少于）`, v.minBidders + ' 家'],
+                ['响应文件', v.responseRequired ? '是' : '否'],
                 ['成交方式', v.winRule],
               ]}
             />
             {v.responseRequired && (
               <div style={{ marginTop: 12, fontSize: 13 }}>
-                <div style={{ color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>响应文件上传说明：</div>
+                <div style={{ color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>响应文件要求：</div>
                 <div>{v.responseNote || '—'}</div>
               </div>
             )}
@@ -501,34 +517,31 @@ export function ProjectDetailPage() {
             ...(isLease
               ? ([
                   ['月租金计价方式', v.priceModeDesc],
-                  ['最低限价（月租金）', limitRaw ? limitRaw.toLocaleString('zh-CN') + limitUnit : v.priceText],
-                  ['最低限价（总价）', leaseTotal ? money(leaseTotal) + ' 元' : '—'],
-                  ...(isAuction ? ([['竞价起始价', leaseTotal ? money(leaseTotal) + ' 元' : '—']] as KV[]) : []),
+                  ['底价（月租金）', limitRaw ? limitRaw.toLocaleString('zh-CN') + limitUnit : v.priceText],
+                  ['底价（总价）', leaseTotal ? money(leaseTotal) + ' 元' : '—'],
                 ] as (KV | null)[])
               : isAuction
                 ? ([
-                    ['起拍价', v.priceText],
-                    ['评估价', v.floorPriceText],
+                    ['底价', v.priceText],
                     ['加价幅度', v.step + ' 元/次'],
-                    ['推荐涨价基数', v.price ? Math.round(v.price * 0.001) + ' ~ ' + Math.round(v.price * 0.01) + ' 元' : '—'],
+                    ['推荐加价幅度', v.price ? Math.round(v.price * 0.001) + ' ~ ' + Math.round(v.price * 0.03) + ' 元' : '—'],
                   ] as (KV | null)[])
                 : ([
-                    ['起始价格 / 限价', v.priceText],
-                    ['评估价', v.floorPriceText],
+                    ['底价', v.priceText],
                   ] as (KV | null)[])),
-            ...(v.depositWay !== '无' ? ([['保证金金额', v.depositText + ' 元']] as KV[]) : []),
+            ...(v.depositRequired ? ([[v.depositName + '金额', v.depositText + ' 元']] as KV[]) : []),
           ]}
         />
 
         {/* 2.8 竞买要求（对应编辑页「竞买要求」分区，字段顺序一致） */}
-        <SubTitle>竞买要求</SubTitle>
-        <KVGrid cols={4} items={[['竞买方用户类型要求', v.buyerTypeText]]} />
+        <SubTitle>{PT}要求</SubTitle>
+        <KVGrid cols={4} items={[[`${PT}用户类型要求`, v.buyerTypeText]]} />
         <div style={{ marginTop: 12, fontSize: 13 }}>
-          <div style={{ color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>竞买要求：</div>
+          <div style={{ color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>其他{PT}要求：</div>
           <div>{v.bidRequirements || '无'}</div>
         </div>
         <div style={{ marginTop: 12, fontSize: 13 }}>
-          <div style={{ color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>必传资质上传要求（竞买方报名时须逐项上传）：</div>
+          <div style={{ color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>必传资质上传要求（{PT}报名时须逐项上传）：</div>
           {v.quals.length ? (
             <ol style={{ margin: 0, paddingLeft: 20, lineHeight: '24px' }}>
               {v.quals.map((q, i) => (
@@ -539,7 +552,7 @@ export function ProjectDetailPage() {
             <div>无</div>
           )}
         </div>
-        <KVGrid style={{ marginTop: 12 }} cols={4} items={[['原承租人优先权', v.priority]]} />
+        <KVGrid style={{ marginTop: 12 }} cols={4} items={[['原承租人优先承租权', v.priority]]} />
 
         {/* 2.9 相关附件（REQ-V4-04 下沉标的，逐标的独立上传） */}
         <SubTitle>相关附件</SubTitle>
@@ -560,12 +573,12 @@ export function ProjectDetailPage() {
         </div>
       </Block>
 
-      {/* 3 报名列表（在线公开竞价；2026-11-11 用户裁决：整合原报名详情页，分页表格 + 「详情」抽屉；
+      {/* 3 报名列表（在线竞价；2026-11-11 用户裁决：整合原报名详情页，分页表格 + 「详情」抽屉；
           开标后在列表直接显示最终报价，出价记录放详情抽屉） */}
       {showSignup && (
         <Block
           title={'报名列表（' + signups.length + ' 家）'}
-          extra={<span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>线上报名 / 资格预审名单{bidOpened ? '；最终报价为该竞买方最高报价' : '；最终报价开标后可见'}</span>}
+          extra={<span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>线上报名 / 资格审核名单{bidOpened ? `；最终报价为该${PT}最高报价` : '；最终报价开标后可见'}</span>}
         >
           <Table
             rowKey="id"
@@ -575,7 +588,7 @@ export function ProjectDetailPage() {
             columns={[
               { title: '序号', key: 'seq', width: 50, render: (_: unknown, __: unknown, i: number) => i + 1 },
               {
-                title: '竞买方名称',
+                title: `${PT}名称`,
                 dataIndex: 'name',
                 render: (name: string, s) => (
                   <span>
@@ -623,7 +636,7 @@ export function ProjectDetailPage() {
         </Block>
       )}
 
-      {/* 4 报价列表（一次性报价 / 综合评分；整合原报价详情页，分页表格 + 「详情」抽屉） */}
+      {/* 4 报价列表（一次报价 / 综合评审；整合原报价详情页，分页表格 + 「详情」抽屉） */}
       {showQuoteList && (
         <Block
           title={'报价列表（' + buyers.length + ' 家）'}
@@ -637,7 +650,7 @@ export function ProjectDetailPage() {
             columns={[
               { title: '序号', key: 'seq', width: 50, render: (_: unknown, __: unknown, i: number) => i + 1 },
               {
-                title: '报价竞买方',
+                title: `报价${PT}`,
                 dataIndex: 'buyer',
                 render: (buyer: string, b) => (
                   <span>
@@ -724,13 +737,13 @@ export function ProjectDetailPage() {
           <div style={{ fontSize: 13, color: 'rgba(0,0,0,.45)' }}>暂无公告。</div>
         )}
         <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 12 }}>
-          公告链接在<b>新窗口</b>打开门户端公告详情；每标的一份公告（REQ-V4-04）。一次性报价启用自动延期后，报价截止人数不足自动发布延期公告（复用变更类型 + <code>[延期]</code> 标题前缀）；每轮延期公告数据留存，相关公告与门户仅展示最近一次；在线公开竞价不提供自动延期，倒计时模式无人报名可执行「取消长期挂网」。
+          公告链接在<b>新窗口</b>打开门户端公告详情；一次报价启用自动延期后，报价截止人数不足自动发布延期公告（标题带 <code>[延期]</code> 前缀）；每轮延期公告数据留存，相关公告与门户仅展示最近一次；在线竞价不提供自动延期，倒计时模式无人报名可执行「取消长期挂网」。
         </div>
       </Block>
 
       {/* 7 流转记录 */}
       <div data-sect="flow">
-        <Block title="流转记录" extra={<span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>标的状态变更时间线（REQ-132）</span>}>
+        <Block title="流转记录" extra={<span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>标的状态变更时间线</span>}>
           <Timeline>
             <Timeline.Item>
               <div>
@@ -767,7 +780,7 @@ export function ProjectDetailPage() {
                     <span style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>　{or.at}</span>
                     <div style={{ fontSize: 12, color: 'rgba(0,0,0,.55)' }}>
                       {or.status === '成交'
-                        ? '成交竞买方：' + (or.buyer || '—') + (or.amt != null ? '　成交金额 ¥ ' + or.amt.toLocaleString('zh-CN', { minimumFractionDigits: 2 }) : '')
+                        ? '成交方：' + (or.buyer || '—') + (or.amt != null ? '　成交金额 ¥ ' + or.amt.toLocaleString('zh-CN', { minimumFractionDigits: 2 }) : '')
                         : '标的状态置为「待发布结果公告」，可发布结果公告'}
                     </div>
                   </div>

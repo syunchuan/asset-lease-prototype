@@ -1,5 +1,5 @@
 ﻿/* =========================================================
-   组织机构选择器（租售方 / 代理机构共用）
+   组织机构选择器（出租方/处置方 / 代理机构共用）
    按单位名称搜索并选定，选定即回填调用方字段。
    ========================================================= */
 
@@ -49,7 +49,7 @@ export function OrgPicker({
             onClick={() => onPick(n)}
             style={{
               padding: '10px 12px', borderRadius: 6, cursor: 'pointer',
-              background: n === current ? '#e6f4ff' : undefined,
+              background: n === current ? '#e6f7ff' : undefined,
               border: '1px solid #f0f0f0', marginBottom: 8,
             }}
           >

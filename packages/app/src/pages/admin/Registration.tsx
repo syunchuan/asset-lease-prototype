@@ -1,15 +1,15 @@
 ﻿/* =========================================================
-   资格预审——移植 asset-lease-v2/admin/registration.html
-   入口：标的列表「资格预审」/ 标的详情「资格预审」，携带 ?no=<标的编号>（新标签页打开）
+   资格审核——移植 asset-lease-v2/admin/registration.html
+   入口：标的列表「资格审核」/ 标的详情「资格审核」，携带 ?no=<标的编号>（新标签页打开）
    - 概要条：标的、报名家数、待审核/已通过/已退回、竞价方式、报名截止、审核截止、竞价开始
    - 报名列表：勾选、通过、退回（理由必填）、查看详情、报名材料预览
    - 「报名材料」列：资质附件条目＝「材料名称 · 文件名」（C-93）直接平铺不挂组名，
-     响应文件＝文件名（C-94）保留组名；必传项缺失红字提示；在线公开竞价无响应文件组
+     响应文件＝文件名（C-94）保留组名；必传项缺失红字提示；在线竞价无响应文件组
    - 报名详情抽屉与标的详情页共用 SignupDetailBody（2026-11-12 用户裁决）
    - 延长审查时间：按 C-85 口径只跳转补遗·延期，不弹窗、不独立保存
-   - 批量下载资质附件：模拟打包当前标的全部报名竞买方上传的文件
-     （压缩包按竞买方名称分组，资质附件以材料项命名、响应文件保留原文件名；
-     在线公开竞价本就无响应文件，报价类按 responseRequired 配置出现）
+   - 批量下载资质附件：模拟打包当前标的全部报名竞租方/竞买方上传的文件
+     （压缩包按竞租方/竞买方名称分组，资质附件以材料项命名、响应文件保留原文件名；
+     在线竞价本就无响应文件，报价类按 responseRequired 配置出现）
    - 一键通过：弹框确认后一次性通过全部材料齐全的「审核中」记录，
      存在必传材料缺失的记录默认剔除、提示人工逐条审核（2026-11-23 用户裁决）
    ========================================================= */
@@ -44,9 +44,9 @@ export interface SignupRow {
   time: string;
   /** 资质附件（按材料项） */
   files: SignupFile[];
-  /** 响应文件（无分册清单，仅文件名；在线公开竞价为空） */
+  /** 响应文件（无分册清单，仅文件名；在线竞价为空） */
   respFiles: { name: string; size: string }[];
-  /** 项目配置「响应文件是否必须上传」 */
+  /** 项目配置「响应文件」 */
   respRequired: boolean;
   status: SignupStatus;
   reason?: string;
@@ -89,7 +89,7 @@ export const STATUS_META: Record<SignupStatus, { text: string; color?: string }>
 /** 材料大类小标题（报名材料列 / 预览弹窗共用，C-94） */
 const GROUP_TITLE: React.CSSProperties = { fontSize: 12, color: 'rgba(0,0,0,.45)' };
 
-/* 竞买方演示池：按标的序号轮转，保证不同标的看到不同报名名单 */
+/* 竞租方/竞买方演示池：按标的序号轮转，保证不同标的看到不同报名名单 */
 const BUYER_POOL: Omit<SignupRow, 'id' | 'time' | 'files' | 'respFiles' | 'respRequired' | 'status'>[] = [
   { name: '重庆渝中商贸有限公司', kind: '机构', sub: '联系人：王*军　|　138****6621' },
   { name: '重庆江北置业发展有限公司', kind: '机构', sub: '联系人：刘*莉　|　139****3388' },
@@ -103,7 +103,7 @@ const BUYER_POOL: Omit<SignupRow, 'id' | 'time' | 'files' | 'respFiles' | 'respR
 
 const STATUS_CYCLE: SignupStatus[] = ['reviewing', 'reviewing', 'reviewing', 'passed', 'passed', 'rejected'];
 
-/** 演示文件名（刻意混杂竞买方自命名：同一材料项的文件名并不统一） */
+/** 演示文件名（刻意混杂竞租方/竞买方自命名：同一材料项的文件名并不统一） */
 const FILE_NAMES: Record<string, { names: string[]; size: string }> = {
   '营业执照（副本）': { names: ['营业执照（副本）.pdf', '微信图片_20261005101233.jpg', 'IMG_20261003_164420.jpg'], size: '642 KB' },
   法定代表人身份证明: { names: ['法定代表人身份证明.pdf', '扫描件(1).pdf', '身份证正反面.jpg'], size: '318 KB' },
@@ -111,14 +111,14 @@ const FILE_NAMES: Record<string, { names: string[]; size: string }> = {
   身份证明: { names: ['身份证明.jpg', '身份证.jpg'], size: '186 KB' },
 };
 
-/** 响应文件演示文件名（无分册清单，竞买方自命名） */
+/** 响应文件演示文件名（无分册清单，竞租方/竞买方自命名） */
 const RESP_NAMES = ['响应文件.pdf', '响应文件-盖章件.pdf', '扫描全能王 2026-10-05 15.20.pdf'];
 
-/** 报名演示数据源（项目详情「报名情况 / 报名明细」与资格预审页共用，保证口径一致）
+/** 报名演示数据源（项目详情「报名情况 / 报名明细」与资格审核页共用，保证口径一致）
  *  2026-12-21 C-101：count 缺省 6 家；无人报名标的传 0（取消长期挂网门控演示） */
 export function makeSignups(tIdx: number, responseRequired = false, count = 6): SignupRow[] {
   const start = (tIdx * 2) % BUYER_POOL.length;
-  /* 响应文件是否必传取标的级配置 `responseRequired`（REQ-V4-04；在线公开竞价恒为否） */
+  /* 响应文件是否必传取标的级配置 `responseRequired`（REQ-V4-04；在线竞价恒为否） */
   const respReq = responseRequired;
   const n = Math.max(0, Math.min(count, BUYER_POOL.length));
   /* 每个标的保留一条「必传项缺失」记录，供审核页红字提示演示 */
@@ -197,6 +197,7 @@ export function RegistrationPage() {
 
   const [tIdx, setTIdx] = useState(0);
   const view = views[Math.min(tIdx, views.length - 1)];
+  const PT = view.terms.party;
 
   /* 每个标的的报名数据（本地演示，操作后实时变更） */
   const [data, setData] = useState<Record<number, SignupRow[]>>({});
@@ -258,12 +259,12 @@ export function RegistrationPage() {
       return;
     }
     const fileCount = signups.reduce((n, s) => n + s.files.length + s.respFiles.length, 0);
-    const closeLoading = message.loading('正在打包 ' + signups.length + ' 家竞买方上传的文件…', 0);
+    const closeLoading = message.loading('正在打包 ' + signups.length + ` 家${PT}上传的文件…`, 0);
     setTimeout(() => {
       closeLoading();
       message.success(
-        '已下载「' + view.code + '-资格预审材料.zip」（' + signups.length + ' 家竞买方 / ' + fileCount + ' 个文件，' +
-        '压缩包内按竞买方名称分组，资质附件以资质要求名称命名）',
+        '已下载「' + view.code + '-资格审核材料.zip」（' + signups.length + ` 家${PT} / ` + fileCount + ' 个文件，' +
+        `压缩包内按${PT}名称分组，资质附件以资质要求名称命名）`,
       );
     }, 900);
   };
@@ -295,22 +296,22 @@ export function RegistrationPage() {
   const bidRange = rangeOf(row?.times.find((t) => t.k === '竞价')?.v);
   const signupEnd = longTerm ? '长期挂网（无人参与则不设截止时间）' : signupRange ? fullTime(signupRange[1]) : '—';
   const auditEnd = longTerm ? '报名倒计时结束后自动开始' : auditRange ? fullTime(auditRange[1]) : signupRange ? addDays(signupRange[1], 1) : '—';
-  const bidStart = longTerm ? '资格预审结束后自动开始' : bidRange ? fullTime(bidRange[0]) : '—';
+  const bidStart = longTerm ? '资格审核结束后自动开始' : bidRange ? fullTime(bidRange[0]) : '—';
 
 
-  /* 步骤条：按竞价方式 × 是否启用评审派生；本页处于「资格预审」环节（报名审核） */
+  /* 步骤条：按竞价方式 × 是否启用评审派生；本页处于「资格审核」环节（报名审核） */
   const bidMode = row?.bid ? rules.modeOfText(row.bid) : views[0]?.bidMode || 'auction';
   const evalOn = rules.showEval(bidMode) && (rules.evalLocked(bidMode) || views.some((v) => v.evalOn));
 
   return (
-    <PageWrap title="资格预审">
+    <PageWrap title="资格审核">
       {/* 项目上下文 */}
       <div style={{ fontSize: 13, color: 'rgba(0,0,0,.45)', marginBottom: 12 }}>
         {row?.name || (p.targets[0]?.name || '')}　|　项目编号 {p.groupNo}
       </div>
 
       {/* 步骤条 */}
-      <FlowSteps bidMode={bidMode} evalOn={evalOn} current="资格预审" />
+      <FlowSteps bidMode={bidMode} evalOn={evalOn} flowMode={view.flowMode} current="资格审核" />
 
       {/* 标的切换 */}
       {views.length > 1 && (
@@ -339,7 +340,7 @@ export function RegistrationPage() {
         <Stat label="待审核" value={stats.reviewing} color="#faad14" />
         <Stat label="已通过" value={stats.passed} color="#1B7A33" />
         <Stat label="已退回" value={stats.rejected} color="#B4342F" />
-        {/* 2026-11-26 用户裁决：模式标注用完整文案，不用 A/B 内部简称；一次性报价无子模式不追加 */}
+        {/* 2026-11-26 用户裁决：模式标注用完整文案，不用 A/B 内部简称；一次报价无子模式不追加 */}
         <Stat label="竞价方式" value={(row?.bid || view.bidText) + (bidMode === 'auction' ? ' · ' + (longTerm ? '倒计时竞价（长期挂网）' : '固定期限竞价') : '')} />
         <Stat label="报名截止" value={signupEnd} />
         <Stat label="审核截止" value={auditEnd} />
@@ -351,7 +352,7 @@ export function RegistrationPage() {
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          message={'本标的采用倒计时竞价（长期挂网）模式：有人报名后自动开始报名倒计时（' + view.regDuration + ' 小时），届满后自动开始资格预审，资格预审时长 ' + view.auditDuration + ' 小时。'}
+          message={'本标的采用倒计时竞价（长期挂网）模式：有人报名后自动开始报名倒计时（' + view.regDuration + ' 小时），届满后自动开始资格审核，资格审核时长 ' + view.auditDuration + ' 小时。'}
         />
       ) : (
         <Alert
@@ -370,7 +371,7 @@ export function RegistrationPage() {
         }}
       >
         <div>
-          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>竞买方名称</div>
+          <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>{PT}名称</div>
           <Input placeholder="机构名称 / 个人姓名" value={kw} onChange={(e) => setKw(e.target.value)} allowClear />
         </div>
         <div>
@@ -459,7 +460,7 @@ export function RegistrationPage() {
           }}
           columns={[
             {
-              title: '竞买方名称',
+              title: `${PT}名称`,
               render: (_, r) => (
                 <div>
                   <span>{r.name}</span> <Tag>{r.kind}</Tag>
@@ -532,13 +533,13 @@ export function RegistrationPage() {
                 return (
                   <div style={{ display: 'flex', gap: 8 }}>
                     <a
-                      style={{ color: canAct ? '#1677ff' : 'rgba(0,0,0,.25)', cursor: canAct ? 'pointer' : 'not-allowed' }}
+                      style={{ color: canAct ? '#1890ff' : 'rgba(0,0,0,.25)', cursor: canAct ? 'pointer' : 'not-allowed' }}
                       onClick={() => canAct && setPassRow(r)}
                     >
                       通过
                     </a>
                     <a
-                      style={{ color: canAct ? '#1677ff' : 'rgba(0,0,0,.25)', cursor: canAct ? 'pointer' : 'not-allowed' }}
+                      style={{ color: canAct ? '#1890ff' : 'rgba(0,0,0,.25)', cursor: canAct ? 'pointer' : 'not-allowed' }}
                       onClick={() => {
                         if (!canAct) return;
                         setRejectRow(r);
@@ -547,7 +548,7 @@ export function RegistrationPage() {
                     >
                       退回
                     </a>
-                    <a style={{ color: '#1677ff' }} onClick={() => setDetailRow(r)}>
+                    <a style={{ color: '#1890ff' }} onClick={() => setDetailRow(r)}>
                       查看详情
                     </a>
                   </div>
@@ -577,7 +578,7 @@ export function RegistrationPage() {
       >
         <div>确认将「{passRow?.name}」的报名状态置为「报名通过」？</div>
         <div style={{ marginTop: 12, fontSize: 13, color: 'rgba(0,0,0,.45)' }}>
-          通过后该竞买方将获得报价 / 竞价资格，操作记录写入流转记录。
+          通过后该{PT}将获得报价 / 竞价资格，操作记录写入流转记录。
         </div>
       </Modal>
 
@@ -652,7 +653,7 @@ export function RegistrationPage() {
         okButtonProps={{ danger: true }}
       >
         <div style={{ marginBottom: 12 }}>
-          竞买方：<b>{rejectRow?.name}</b>
+          {PT}：<b>{rejectRow?.name}</b>
         </div>
         <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 4 }}>
           <span style={{ color: '#ff4d4f' }}>*</span> 退回理由
@@ -665,7 +666,7 @@ export function RegistrationPage() {
         />
         <div style={{ marginTop: 12, fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 6 }}>常见理由</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {['资质附件缺失或不清晰', '不符合竞买人资格要求', '保证金未按要求缴纳'].map((t) => (
+          {['资质附件缺失或不清晰', `不符合${PT}资格要求`, '保证金未按要求缴纳'].map((t) => (
             <a key={t} style={{ fontSize: 13 }} onClick={() => setRejectReason(t)}>
               {t}
             </a>
@@ -696,7 +697,7 @@ export function RegistrationPage() {
         ]}
       >
         <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)', marginBottom: 12 }}>
-          竞买方：{attachRow?.name}　|　仅支持预览 / 下载，不支持在线编辑
+          {PT}：{attachRow?.name}　|　仅支持预览 / 下载，不支持在线编辑
         </div>
         <div style={{ background: '#fafafa', border: '1px solid #f0f0f0', borderRadius: 6, padding: '10px 14px' }}>
           <div style={{ ...GROUP_TITLE, marginBottom: 2 }}>资质附件</div>
@@ -741,7 +742,7 @@ export function RegistrationPage() {
             display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(0,0,0,.45)', fontSize: 13,
           }}
         >
-          证件影像预览区（原型占位）
+          证件影像预览区
         </div>
       </Modal>
     </PageWrap>

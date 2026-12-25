@@ -1,50 +1,203 @@
-/* 风格收敛（C-88 同轮）：全站主色统一 #1677ff。
-   antd 默认主色 #1890ff 通过此处覆盖，避免逐页硬编码两套蓝。 */
+/* 全局字体 / 默认文字色 / CSS 变量体系（对齐参考原型 global.css :root） */
+:root {
+  color: #1d2129;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-synthesis: none;
+  --ant-primary: #1890ff;
+  --ant-primary-hover: #40a9ff;
+  --ant-primary-active: #096dd9;
+  --ant-primary-soft: #e6f7ff;
+  --primary: var(--ant-primary);
+  --primary-soft: #eaf3ff;
+  --primary-border: #b7d6ff;
+  --text-strong: #1d2129;
+  --text-main: #4e5969;
+  --text-muted: #86909c;
+  --line: #e9edf2;
+  --surface: #ffffff;
+  --shell-header: #f8fafc;
+  --shell-sider: #f6f8fb;
+  --canvas: #eef2f6;
+  --content-line: #dce4ed;
+  --ant-radius: 4px;
+}
+
+/* 全局 reset（对齐参考原型 global.css:24-44）。
+   跳过 height:100%/overflow:hidden：当前原型采用 window 文档流滚动（App.tsx 有 window.scrollTo），
+   照搬会锁死滚动；其余 box-sizing / margin / body 背景 / button 继承全部同步。 */
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+body {
+  background: var(--canvas);
+  min-width: 0;
+}
+button {
+  font: inherit;
+}
+
+/* 全局小字号覆盖（对齐参考原型 global.css:68-76） */
+small,
+.ant-badge-count,
+.ant-tag,
+.ant-form-item-explain,
+.ant-form-item-extra,
+.ant-upload-list-item,
+.ant-typography small {
+  font-size: 13px;
+}
+
+/* 管理端列表页统一字体体系（2026-12-25 用户裁决：以「我的租售项目」antd Table 为基线——
+   同一字体族 / 13px 表格正文 / 600 表头 / 13px 操作链接 / 统一行高；antd Table 与原生 table 同口径） */
+.admin-list-page {
+  --list-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+}
+.admin-list-page table,
+.admin-list-page .ant-table {
+  font-family: var(--list-font-family);
+  font-size: 13px;
+  line-height: 1.5715;
+}
+.admin-list-page table th,
+.admin-list-page .ant-table-thead > tr > th {
+  font-weight: 600;
+  color: #262626;
+  font-size: 13px;
+}
+.admin-list-page table td,
+.admin-list-page .ant-table-tbody > tr > td {
+  color: rgba(0, 0, 0, 0.85);
+  font-size: 13px;
+  line-height: 1.5715;
+}
+.admin-list-page .ant-pagination,
+.admin-list-page .ant-badge-status-text {
+  font-size: 13px;
+}
+.admin-list-page a {
+  font-size: 13px;
+}
+
+/* 列表待办选项卡（与页面内页签同口径：标准下划线页签） */
+.admin-todo-tabs.ant-tabs-top > .ant-tabs-nav {
+  margin-bottom: 12px;
+}
+
+/* 全局圆角覆盖（对齐参考原型 global.css:1508-1521）：12 类 antd 组件统一 4px */
+.ant-btn,
+.ant-card,
+.ant-input,
+.ant-input-affix-wrapper,
+.ant-select-selector,
+.ant-picker,
+.ant-dropdown-menu,
+.ant-dropdown-menu-item,
+.ant-modal-content,
+.ant-pagination-item,
+.ant-pagination-prev .ant-pagination-item-link,
+.ant-pagination-next .ant-pagination-item-link {
+  border-radius: var(--ant-radius) !important;
+}
+
+/* 全局下拉菜单（对齐参考原型 global.css:1727-1743） */
+.ant-dropdown-menu {
+  border: 1px solid #edf0f4;
+  box-shadow: 0 8px 28px rgba(31, 50, 78, 0.12);
+  padding: 6px;
+}
+.ant-dropdown-menu-item {
+  color: var(--text-main);
+  margin: 2px 0;
+}
+.ant-dropdown-menu-item:hover,
+.ant-dropdown-menu-item-active,
+.ant-dropdown-menu-item-selected {
+  background: var(--primary-soft) !important;
+  color: var(--primary) !important;
+}
+
+/* 全局弹窗/抽屉 footer 按钮布局（对齐参考原型 global.css:4596-4597） */
+.ant-modal-footer,
+.ant-drawer-footer {
+  text-align: left;
+}
+.ant-modal-footer .ant-space,
+.ant-drawer-footer .ant-space,
+.ant-modal-confirm .ant-modal-confirm-btns,
+.ant-popover .ant-popover-buttons {
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  float: none;
+}
+.ant-modal-footer > .ant-btn-primary,
+.ant-modal-confirm-btns > .ant-btn-primary,
+.ant-popover-buttons > .ant-btn-primary {
+  order: -1;
+}
+.ant-modal-footer {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ant-modal-footer > .ant-btn + .ant-btn,
+.ant-popover-buttons > .ant-btn + .ant-btn {
+  margin-left: 0;
+}
+
+/* 全站主色统一 #1890ff（对齐参考原型 --ant-primary）。
+   antd 默认主色即 #1890ff，此处覆盖历史硬编码的 #1677ff 体系，避免两套蓝漂移。 */
 
 /* 按钮 */
 .ant-btn-primary {
-  background: #1677ff;
-  border-color: #1677ff;
+  background: #1890ff;
+  border-color: #1890ff;
 }
 .ant-btn-primary:hover,
 .ant-btn-primary:focus {
-  background: #4096ff;
-  border-color: #4096ff;
+  background: #40a9ff;
+  border-color: #40a9ff;
 }
 .ant-btn-primary:active {
-  background: #0958d9;
-  border-color: #0958d9;
+  background: #096dd9;
+  border-color: #096dd9;
 }
 .ant-btn-link,
 a.ant-btn-link {
-  color: #1677ff;
+  color: #1890ff;
 }
 .ant-btn-link:hover {
-  color: #4096ff;
+  color: #40a9ff;
 }
 
 /* Tabs */
 .ant-tabs-tab-active,
 .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn,
 .ant-tabs-tab.ant-tabs-tab-active {
-  color: #1677ff;
+  color: #1890ff;
 }
 .ant-tabs-ink-bar {
-  background: #1677ff;
+  background: #1890ff;
 }
 
 /* Checkbox / Radio / Switch */
 .ant-checkbox-checked .ant-checkbox-inner,
 .ant-checkbox-checked::after {
-  border-color: #1677ff;
+  border-color: #1890ff;
 }
-/* 选中底色需与主色一致（antd 默认 #1890ff） */
+/* 选中底色需与主色一致 */
 .ant-checkbox-checked .ant-checkbox-inner {
-  background-color: #1677ff;
+  background-color: #1890ff;
 }
 .ant-checkbox-wrapper:hover .ant-checkbox-inner,
 .ant-checkbox:hover .ant-checkbox-inner {
-  border-color: #4096ff;
+  border-color: #40a9ff;
 }
 /* 对勾必须为白色：覆盖成主色会与选中底色同色而不可见 */
 .ant-checkbox-checked .ant-checkbox-inner::after {
@@ -52,24 +205,24 @@ a.ant-btn-link {
 }
 .ant-radio-checked .ant-radio-inner,
 .ant-radio-wrapper:hover .ant-radio-inner {
-  border-color: #1677ff;
+  border-color: #1890ff;
 }
 .ant-radio-checked .ant-radio-inner::after {
-  background-color: #1677ff;
+  background-color: #1890ff;
 }
 .ant-switch-checked {
-  background: #1677ff;
+  background: #1890ff;
 }
 
 /* 分页 */
 .ant-pagination-item-active,
 .ant-pagination-item-active a {
-  color: #1677ff;
-  border-color: #1677ff;
+  color: #1890ff;
+  border-color: #1890ff;
 }
 .ant-pagination-item-active:focus a,
 .ant-pagination-item-active:hover a {
-  color: #4096ff;
+  color: #40a9ff;
 }
 
 /* 输入 / 选择 */
@@ -77,71 +230,46 @@ a.ant-btn-link {
 .ant-input-number:hover,
 .ant-select-selection:hover,
 .ant-select:not(.ant-select-disabled):hover .ant-select-selection {
-  border-color: #4096ff;
+  border-color: #40a9ff;
 }
 .ant-input:focus,
 .ant-input-focused,
 .ant-input-number-focused,
 .ant-select-focused:not(.ant-select-disabled).ant-select:not(.ant-select-customize-input) .ant-select-selector,
 .ant-select-focused .ant-select-selection {
-  border-color: #1677ff;
-  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.12);
+  border-color: #1890ff;
+  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.12);
 }
 
 /* Steps */
 .ant-steps-item-process .ant-steps-item-icon {
-  border-color: #1677ff;
-  background: #1677ff;
+  border-color: #1890ff;
+  background: #1890ff;
 }
 
-/* Timeline / Dropdown */
+/* Timeline */
 .ant-timeline-item-head-blue {
-  background: #1677ff;
-}
-.ant-dropdown-menu-item-selected {
-  color: #1677ff !important;
-  background: #f0f5ff !important;
+  background: #1890ff;
 }
 
-/* =========================================================
-   圆角统一（对齐 v2 radius-md = 4px）：按钮 / 文本框 / 下拉 / 数字输入
-   说明：antd v4 默认即 4px，此处为全局兜底，防止组件升级或个别页面
-   覆写导致圆角漂移；组合按钮（如搜索框后置按钮）由 antd 自身的
-   分组规则接管，此处不做破坏性覆写。
-   ========================================================= */
-.ant-btn {
-  border-radius: 4px;
-}
-.ant-input,
-.ant-input-number,
-.ant-input-affix-wrapper,
-textarea.ant-input {
-  border-radius: 4px;
-}
-.ant-select:not(.ant-select-customize-input) .ant-select-selector {
-  border-radius: 4px;
-}
-
-/* =========================================================
-   浅色柔和按钮（btn-soft / btn-soft-danger，2026-11-20 表单页统一）
+/* 浅色柔和按钮（btn-soft / btn-soft-danger，2026-11-20 表单页统一）
    静态＝无边框浅色填充（次操作浅蓝、危险浅红），hover / active
-   逐级加深给出反馈，禁用回退 antd 标准灰。
-   ========================================================= */
+   逐级加深给出反馈，禁用回退 antd 标准灰。 */
 .ant-btn.btn-soft {
-  background: #e6f4ff;
-  border-color: #e6f4ff;
-  color: #1677ff;
+  background: #e6f7ff;
+  border-color: #e6f7ff;
+  color: #1890ff;
 }
 .ant-btn.btn-soft:hover,
 .ant-btn.btn-soft:focus {
-  background: #bae0ff;
-  border-color: #bae0ff;
-  color: #0958d9;
+  background: #b7d6ff;
+  border-color: #b7d6ff;
+  color: #096dd9;
 }
 .ant-btn.btn-soft:active {
-  background: #91caff;
-  border-color: #91caff;
-  color: #0958d9;
+  background: #91d5ff;
+  border-color: #91d5ff;
+  color: #096dd9;
 }
 .ant-btn.btn-soft[disabled],
 .ant-btn.btn-soft[disabled]:hover {

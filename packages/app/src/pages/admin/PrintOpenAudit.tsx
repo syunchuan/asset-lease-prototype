@@ -69,7 +69,7 @@ export function PrintOpenAuditPage() {
       </div>
 
       <div style={{ textAlign: 'center', marginTop: 28, fontSize: 12, color: 'rgba(0,0,0,.45)' }}>
-        本表由资产租售平台自动生成（打印版式，不使用 IE 打印控件）。
+        本表由资产租售平台自动生成。
       </div>
     </PrintShell>
   );
